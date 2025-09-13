@@ -9,15 +9,78 @@ import (
 
 	bot "github.com/bwmarrin/discordgo"
 	"github.com/joho/godotenv"
+	"github.com/sirupsen/logrus"
 )
 
+// setupLogging configures the logging system based on configuration
+func setupLogging(config LoggingConfig) {
+	// Set log level
+	switch config.Level {
+	case "debug":
+		logrus.SetLevel(logrus.DebugLevel)
+	case "info":
+		logrus.SetLevel(logrus.InfoLevel)
+	case "warn":
+		logrus.SetLevel(logrus.WarnLevel)
+	case "error":
+		logrus.SetLevel(logrus.ErrorLevel)
+	default:
+		logrus.SetLevel(logrus.InfoLevel)
+	}
+
+	// Set log format
+	if config.Format == "json" {
+		logrus.SetFormatter(&logrus.JSONFormatter{})
+	} else {
+		logrus.SetFormatter(&logrus.TextFormatter{
+			FullTimestamp: true,
+		})
+	}
+
+	// Set log output file if specified
+	if config.File != "" {
+		file, err := os.OpenFile(config.File, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0666)
+		if err != nil {
+			logrus.Warn("Failed to open log file, using stdout:", err)
+		} else {
+			logrus.SetOutput(file)
+		}
+	}
+}
+
 func main() {
-	// Create session
+	// Load .env file for backward compatibility
 	err := godotenv.Load()
 	if err != nil {
-		log.Println("Error loading .env file:", err)
+		log.Println("Warning: .env file not found, using environment variables")
 	}
-	token := os.Getenv("DISCORD_TOKEN")
+
+	// Initialize configuration manager
+	configManager, err := NewConfigManager("channels.json")
+	if err != nil {
+		log.Fatal("Error initializing configuration:", err)
+	}
+
+	// Enable config watching for development
+	configManager.WatchConfig()
+
+	// Set up logging based on configuration
+	setupLogging(configManager.GetConfig().Logging)
+
+	logrus.Info("Avis Discord Bot starting...")
+	logrus.Infof("Using bot prefix: %s", configManager.GetBotPrefix())
+
+	// Get token from config (which supports env variables)
+	token := configManager.GetBotToken()
+	if token == "" {
+		// Fallback to old DISCORD_TOKEN for backward compatibility
+		token = os.Getenv("DISCORD_TOKEN")
+		if token == "" {
+			log.Fatal("Bot token not found. Set AVIS_BOT_TOKEN or DISCORD_TOKEN environment variable, or configure bot.token in config.yaml")
+		}
+	}
+
+	// Create session
 	session, err := bot.New("Bot " + token)
 	if err != nil {
 		log.Fatal("Error creating Discord session:", err)
@@ -36,12 +99,12 @@ func main() {
 	messageBot.RegisterCommand("listchannels", ListChannelsCommand)
 	messageBot.RegisterCommand("channelinfo", ChannelInfoCommand)
 
-	// Register channel configuration commands
-	messageBot.RegisterCommand("setupserver", SetupServerCommand)
-	messageBot.RegisterCommand("deleteserver", DeleteServerCommand)
-	messageBot.RegisterCommand("listconfigs", ListConfigsCommand)
-	messageBot.RegisterCommand("previewconfig", PreviewConfigCommand)
-	messageBot.RegisterCommand("previewdelete", PreviewDeleteCommand)
+	// Register channel configuration commands (TODO: Implement missing commands)
+	// messageBot.RegisterCommand("setupserver", SetupServerCommand)
+	// messageBot.RegisterCommand("deleteserver", DeleteServerCommand)
+	// messageBot.RegisterCommand("listconfigs", ListConfigsCommand)
+	// messageBot.RegisterCommand("previewconfig", PreviewConfigCommand)
+	// messageBot.RegisterCommand("previewdelete", PreviewDeleteCommand)
 
 	// Register role management commands
 	messageBot.RegisterCommand("createrole", CreateRoleCommand)

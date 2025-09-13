@@ -1,0 +1,71 @@
+# Avis Discord Bot Configuration
+# This file supports YAML format with environment variable fallbacks for Docker environments
+#
+# Environment Variables:
+# AVIS_BOT_TOKEN - Discord bot token (required)
+# AVIS_BOT_PREFIX - Bot command prefix (default: !avis)
+# AVIS_BOT_DEBUG - Enable debug mode (default: false)
+# AVIS_LOGGING_LEVEL - Logging level (default: info)
+# AVIS_LOGGING_FORMAT - Log format: text or json (default: text)
+# AVIS_LOGGING_FILE - Log file path (optional)
+
+# Bot Configuration
+bot:
+  # Discord bot token (set via AVIS_BOT_TOKEN environment variable for security)
+  token: "${AVIS_BOT_TOKEN}"
+  
+  # Command prefix
+  prefix: "!avis"
+  
+  # Bot behavior settings
+  response_delay: 0      # Delay in milliseconds before responding
+  max_retries: 3         # Max retries for failed operations
+  debug: false           # Enable debug mode
+
+# Logging Configuration
+logging:
+  level: "info"          # debug, info, warn, error
+  format: "text"         # text or json
+  # file: "/var/log/avis.log"  # Optional log file
+
+# Server Configurations
+# servers:
+#   # Channel configurations (loaded from legacy JSON for now, will be migrated to YAML)
+#   channels: {}
+#   
+#   # Role configurations (loaded from legacy JSON for now, will be migrated to YAML) 
+#   roles: {}
+
+# Future: Full server configuration in YAML format
+# servers:
+#   channels:
+#     default:
+#       categories:
+#         - name: "Community"
+#           channels:
+#             - name: "general"
+#               type: "text"
+#               topic: "General discussion for everyone"
+#             - name: "introductions" 
+#               type: "text"
+#               topic: "Introduce yourself to the community"
+#         - name: "Voice Channels"
+#           channels:
+#             - name: "General Voice"
+#               type: "voice"
+#             - name: "Gaming"
+#               type: "voice"
+#       standalone_channels:
+#         - name: "welcome"
+#           type: "text"
+#           topic: "Welcome to the server!"
+#   
+#   roles:
+#     default:
+#       admin_roles:
+#         - name: "Admin"
+#           color: "#ff0000"
+#           permissions: ["ADMINISTRATOR"]
+#           hoist: true
+#           mentionable: false
+#           position: 10
