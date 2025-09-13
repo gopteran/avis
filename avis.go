@@ -115,12 +115,13 @@ func main() {
 	messageBot.RegisterCommand("setuproles", SetupRolesCommand)
 	messageBot.RegisterCommand("deleteroles", DeleteRolesCommand)
 
-	// Register built-in triggers
-	messageBot.RegisterTrigger("hello", HelloTrigger)
-	messageBot.RegisterTrigger("hi", HelloTrigger)
-	messageBot.RegisterTrigger("hey", HelloTrigger)
-	messageBot.RegisterTrigger("goodbye", GoodbyeTrigger)
-	messageBot.RegisterTrigger("bye", GoodbyeTrigger)
+
+	// // Register built-in triggers, these are for demo purposes
+	// messageBot.RegisterTrigger("hello", HelloTrigger)
+	// messageBot.RegisterTrigger("hi", HelloTrigger)
+	// messageBot.RegisterTrigger("hey", HelloTrigger)
+	// messageBot.RegisterTrigger("goodbye", GoodbyeTrigger)
+	// messageBot.RegisterTrigger("bye", GoodbyeTrigger)
 
 	// Add custom commands
 	messageBot.RegisterCommand("info", func(m *bot.MessageCreate, s *bot.Session, args []string) {
