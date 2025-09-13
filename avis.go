@@ -139,9 +139,17 @@ func main() {
 		messageBot.SendMessage(s, m.ChannelID, echoText)
 	})
 
-	// Set up the message handler
+	// Set up the message handler with goroutine for non-blocking processing
 	session.AddHandler(func(s *bot.Session, m *bot.MessageCreate) {
-		messageBot.HandleMessage(m, s)
+		go func() {
+			// Add panic recovery to prevent crashes
+			defer func() {
+				if r := recover(); r != nil {
+					logrus.Errorf("Panic in message handler: %v", r)
+				}
+			}()
+			messageBot.HandleMessage(m, s)
+		}()
 	})
 
 	session.Identify.Intents = bot.IntentsAllWithoutPrivileged

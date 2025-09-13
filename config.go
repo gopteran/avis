@@ -273,16 +273,19 @@ func (cm *ConfigManager) SaveConfig() error {
 	return nil
 }
 
-// WatchConfig enables configuration file watching for hot reload
+// WatchConfig enables configuration file watching for hot reload with non-blocking reloading
 func (cm *ConfigManager) WatchConfig() {
 	cm.viper.WatchConfig()
 	cm.viper.OnConfigChange(func(e fsnotify.Event) {
-		logrus.Info("Config file changed, reloading...")
-		if err := cm.viper.Unmarshal(cm.appConfig); err != nil {
-			logrus.Errorf("Error reloading config: %v", err)
-		} else {
-			logrus.Info("Configuration reloaded successfully")
-		}
+		// Process config changes in a separate goroutine to avoid blocking
+		go func() {
+			logrus.Infof("Config file changed: %s, reloading...", e.Name)
+			if err := cm.viper.Unmarshal(cm.appConfig); err != nil {
+				logrus.Errorf("Error reloading config: %v", err)
+			} else {
+				logrus.Info("Configuration reloaded successfully")
+			}
+		}()
 	})
 }
 

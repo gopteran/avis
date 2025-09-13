@@ -1,11 +1,14 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	bot "github.com/bwmarrin/discordgo"
 	"github.com/sirupsen/logrus"
@@ -283,8 +286,12 @@ func (rcm *RoleConfigManager) GetServerRoles(serverType string) (*RoleGroup, err
 	}
 }
 
-// SetupServerRoles creates all roles for a server type
+// SetupServerRoles creates all roles for a server type with concurrent processing and timeout
 func (rcm *RoleConfigManager) SetupServerRoles(session *bot.Session, guildID, serverType string) error {
+	// Add timeout context for the entire operation
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+
 	roleGroup, err := rcm.GetServerRoles(serverType)
 	if err != nil {
 		return err
@@ -292,7 +299,8 @@ func (rcm *RoleConfigManager) SetupServerRoles(session *bot.Session, guildID, se
 
 	roleManager := NewRoleManager(session)
 
-	// Create roles in order: Admin -> Staff -> Member -> Special -> Game
+	// Collect all roles to create
+	var allRoles []RoleConfig
 	allRoleGroups := [][]RoleConfig{
 		roleGroup.AdminRoles,
 		roleGroup.StaffRoles,
@@ -302,19 +310,97 @@ func (rcm *RoleConfigManager) SetupServerRoles(session *bot.Session, guildID, se
 	}
 
 	for _, roles := range allRoleGroups {
-		for _, roleConfig := range roles {
-			_, err := roleManager.CreateRole(guildID, roleConfig)
-			if err != nil {
-				logrus.Errorf("Error creating role %s: %v", roleConfig.Name, err)
+		allRoles = append(allRoles, roles...)
+	}
+
+	if len(allRoles) == 0 {
+		logrus.Info("No roles to create")
+		return nil
+	}
+
+	// Create with controlled concurrency (respect Discord rate limits)
+	const maxConcurrent = 3
+	semaphore := make(chan struct{}, maxConcurrent)
+	errorChan := make(chan error, len(allRoles))
+	var wg sync.WaitGroup
+
+	logrus.Infof("Creating %d roles with up to %d concurrent operations", len(allRoles), maxConcurrent)
+
+	for _, roleConfig := range allRoles {
+		wg.Add(1)
+		go func(config RoleConfig) {
+			defer wg.Done()
+			
+			// Check if context is cancelled
+			select {
+			case <-ctx.Done():
+				logrus.Warnf("Role creation cancelled due to timeout: %s", config.Name)
+				errorChan <- fmt.Errorf("role creation timed out: %s", config.Name)
+				return
+			default:
+				// Continue with role creation
 			}
+			
+			semaphore <- struct{}{}        // Acquire semaphore
+			defer func() { <-semaphore }() // Release semaphore
+
+			logrus.Debugf("Creating role: %s", config.Name)
+			_, err := roleManager.CreateRole(guildID, config)
+			if err != nil {
+				logrus.Errorf("Error creating role %s: %v", config.Name, err)
+				errorChan <- fmt.Errorf("failed to create role %s: %w", config.Name, err)
+			} else {
+				logrus.Infof("Successfully created role: %s", config.Name)
+				errorChan <- nil
+			}
+		}(roleConfig)
+	}
+
+	// Wait for all goroutines to complete or timeout
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		// All goroutines completed normally
+		close(errorChan)
+	case <-ctx.Done():
+		// Timeout occurred
+		logrus.Error("Role creation operation timed out")
+		close(errorChan)
+		return fmt.Errorf("role creation operation timed out after 5 minutes")
+	}
+
+	// Collect any errors
+	var createErrors []error
+	for err := range errorChan {
+		if err != nil {
+			createErrors = append(createErrors, err)
 		}
 	}
 
+	if len(createErrors) > 0 {
+		logrus.Errorf("Role creation completed with %d errors out of %d roles", len(createErrors), len(allRoles))
+		// Don't return error immediately - log all errors but continue
+		for _, err := range createErrors {
+			logrus.Error(err)
+		}
+		return fmt.Errorf("encountered %d role creation errors (check logs for details)", len(createErrors))
+	}
+
+	logrus.Infof("Successfully created all %d roles for server type: %s", len(allRoles), serverType)
 	return nil
 }
 
-// DeleteServerRoles removes all roles for a server type
+// DeleteServerRoles removes all roles for a server type with concurrent processing and timeout
 func (rcm *RoleConfigManager) DeleteServerRoles(session *bot.Session, guildID, serverType string) error {
+	// Add timeout context for the entire operation
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+
 	roleGroup, err := rcm.GetServerRoles(serverType)
 	if err != nil {
 		return err
@@ -334,9 +420,12 @@ func (rcm *RoleConfigManager) DeleteServerRoles(session *bot.Session, guildID, s
 		roleMap[strings.ToLower(role.Name)] = role
 	}
 
-	deletedCount := 0
+	// Collect all roles to delete
+	var rolesToDelete []struct {
+		Config RoleConfig
+		Role   *bot.Role
+	}
 
-	// Delete roles from all groups
 	allRoleGroups := [][]RoleConfig{
 		roleGroup.AdminRoles,
 		roleGroup.StaffRoles,
@@ -349,17 +438,106 @@ func (rcm *RoleConfigManager) DeleteServerRoles(session *bot.Session, guildID, s
 		for _, roleConfig := range roles {
 			roleName := strings.ToLower(roleConfig.Name)
 			if role, exists := roleMap[roleName]; exists {
-				err := roleManager.DeleteRole(guildID, role.ID)
-				if err != nil {
-					logrus.Errorf("Error deleting role %s: %v", roleConfig.Name, err)
-				} else {
-					deletedCount++
-				}
+				rolesToDelete = append(rolesToDelete, struct {
+					Config RoleConfig
+					Role   *bot.Role
+				}{roleConfig, role})
 			}
 		}
 	}
 
-	logrus.Infof("Deleted %d roles for server type: %s", deletedCount, serverType)
+	if len(rolesToDelete) == 0 {
+		logrus.Info("No roles found to delete")
+		return nil
+	}
+
+	// Delete with controlled concurrency
+	const maxConcurrent = 3
+	semaphore := make(chan struct{}, maxConcurrent)
+	errorChan := make(chan error, len(rolesToDelete))
+	successChan := make(chan string, len(rolesToDelete))
+	var wg sync.WaitGroup
+
+	logrus.Infof("Deleting %d roles with up to %d concurrent operations", len(rolesToDelete), maxConcurrent)
+
+	for _, roleItem := range rolesToDelete {
+		wg.Add(1)
+		go func(config RoleConfig, role *bot.Role) {
+			defer wg.Done()
+			
+			// Check if context is cancelled
+			select {
+			case <-ctx.Done():
+				logrus.Warnf("Role deletion cancelled due to timeout: %s", config.Name)
+				errorChan <- fmt.Errorf("role deletion timed out: %s", config.Name)
+				return
+			default:
+				// Continue with role deletion
+			}
+			
+			semaphore <- struct{}{}        // Acquire semaphore
+			defer func() { <-semaphore }() // Release semaphore
+
+			logrus.Debugf("Deleting role: %s (ID: %s)", config.Name, role.ID)
+			err := roleManager.DeleteRole(guildID, role.ID)
+			if err != nil {
+				logrus.Errorf("Error deleting role %s: %v", config.Name, err)
+				errorChan <- fmt.Errorf("failed to delete role %s: %w", config.Name, err)
+			} else {
+				logrus.Infof("Successfully deleted role: %s", config.Name)
+				successChan <- config.Name
+				errorChan <- nil
+			}
+		}(roleItem.Config, roleItem.Role)
+	}
+
+	// Wait for all goroutines to complete or timeout
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		// All goroutines completed normally
+		close(errorChan)
+		close(successChan)
+	case <-ctx.Done():
+		// Timeout occurred
+		logrus.Error("Role deletion operation timed out")
+		close(errorChan)
+		close(successChan)
+		return fmt.Errorf("role deletion operation timed out after 3 minutes")
+	}
+
+	// Collect results
+	var deleteErrors []error
+	deletedCount := 0
+	for err := range errorChan {
+		if err != nil {
+			deleteErrors = append(deleteErrors, err)
+		} else {
+			deletedCount++
+		}
+	}
+
+	// Drain success channel (just for counting)
+	for range successChan {
+		// Already counted in deletedCount above
+	}
+
+	if len(deleteErrors) > 0 {
+		logrus.Errorf("Role deletion completed with %d errors out of %d roles", len(deleteErrors), len(rolesToDelete))
+		for _, err := range deleteErrors {
+			logrus.Error(err)
+		}
+		// Still log success count
+		logrus.Infof("Successfully deleted %d roles for server type: %s", deletedCount, serverType)
+		return fmt.Errorf("encountered %d role deletion errors (check logs for details)", len(deleteErrors))
+	}
+
+	logrus.Infof("Successfully deleted all %d roles for server type: %s", deletedCount, serverType)
 	return nil
 }
 
