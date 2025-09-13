@@ -226,72 +226,170 @@ Say "goodbye" or "bye" for a farewell!`,
 // DynamicHelpCommand displays available commands dynamically from registered commands
 func DynamicHelpCommand(mb *MessageBot) func(*bot.MessageCreate, *bot.Session, []string) {
 	return func(m *bot.MessageCreate, s *bot.Session, args []string) {
-		// Group commands by category
-		categories := map[string][]CommandInfo{
-			"Basic":         {},
-			"Channel":       {},
-			"Configuration": {},
-			"Other":         {},
-		}
-
-		// Add registered commands with info
-		for _, info := range mb.commandInfos {
-			if info.Category == "" {
-				info.Category = "Other"
-			}
-			categories[info.Category] = append(categories[info.Category], info)
-		}
-
-		// Add default commands if not already registered with info
-		defaultCommands := map[string]CommandInfo{
-			"ping":          {Name: "ping", Description: "Check if bot is responsive", Usage: "ping", Category: "Basic"},
-			"help":          {Name: "help", Description: "Show this help message", Usage: "help", Category: "Basic"},
-			"info":          {Name: "info", Description: "Show bot information", Usage: "info", Category: "Basic"},
-			"echo":          {Name: "echo", Description: "Echo back your message", Usage: "echo <message>", Category: "Basic"},
-			"createchannel": {Name: "createchannel", Description: "Create a channel", Usage: "createchannel <type> <name>", Category: "Channel"},
-			"deletechannel": {Name: "deletechannel", Description: "Delete a channel", Usage: "deletechannel <name>", Category: "Channel"},
-			"listchannels":  {Name: "listchannels", Description: "List all server channels", Usage: "listchannels", Category: "Channel"},
-			"channelinfo":   {Name: "channelinfo", Description: "Show channel information", Usage: "channelinfo [name]", Category: "Channel"},
-			"setupserver":   {Name: "setupserver", Description: "Set up channels from config", Usage: "setupserver <type>", Category: "Configuration"},
-			"deleteserver":  {Name: "deleteserver", Description: "Remove channels from config", Usage: "deleteserver <type> CONFIRM DELETE", Category: "Configuration"},
-			"listconfigs":   {Name: "listconfigs", Description: "List available server configurations", Usage: "listconfigs", Category: "Configuration"},
-			"previewconfig": {Name: "previewconfig", Description: "Preview what channels will be created", Usage: "previewconfig <type>", Category: "Configuration"},
-			"previewdelete": {Name: "previewdelete", Description: "Preview what channels will be deleted", Usage: "previewdelete <type>", Category: "Configuration"},
-		}
-
-		// Fill in missing commands with defaults
-		for cmdName, defaultInfo := range defaultCommands {
-			if _, exists := mb.commandInfos[cmdName]; !exists {
-				// Only add if the command is actually registered
-				if _, commandExists := mb.commands[cmdName]; commandExists {
-					categories[defaultInfo.Category] = append(categories[defaultInfo.Category], defaultInfo)
-				}
-			}
-		}
-
-		// Build help text
+		// Generate help from actually registered commands
 		var helpText strings.Builder
-
-		categoryOrder := []string{"Basic", "Channel", "Configuration", "Other"}
-		for _, categoryName := range categoryOrder {
-			commands := categories[categoryName]
-			if len(commands) > 0 {
-				helpText.WriteString(fmt.Sprintf("**%s Commands:**\n", categoryName))
-				for _, cmd := range commands {
-					helpText.WriteString(fmt.Sprintf("**%s %s** - %s\n", prefix, cmd.Usage, cmd.Description))
-				}
-				helpText.WriteString("\n")
+		
+		// Group commands by inferred category
+		basicCommands := []string{}
+		channelCommands := []string{}
+		configCommands := []string{}
+		otherCommands := []string{}
+		
+		// Sort all registered commands into categories based on name patterns
+		for cmdName := range mb.commands {
+			// Skip help command to avoid recursion
+			if cmdName == "help" {
+				continue
+			}
+			
+			// Categorize based on command name patterns
+			if isBasicCommand(cmdName) {
+				basicCommands = append(basicCommands, cmdName)
+			} else if isChannelCommand(cmdName) {
+				channelCommands = append(channelCommands, cmdName)
+			} else if isConfigCommand(cmdName) {
+				configCommands = append(configCommands, cmdName)
+			} else {
+				otherCommands = append(otherCommands, cmdName)
 			}
 		}
-
-		// Add triggers section
-		helpText.WriteString("**Triggers:**\n")
-		helpText.WriteString("Say \"hello\", \"hi\", or \"hey\" for a greeting!\n")
-		helpText.WriteString("Say \"goodbye\" or \"bye\" for a farewell!")
-
+		
+		// Build help text for each category
+		if len(basicCommands) > 0 {
+			helpText.WriteString("**Basic Commands:**\n")
+			for _, cmd := range basicCommands {
+				description := generateDescription(cmd)
+				usage := generateUsage(cmd)
+				helpText.WriteString(fmt.Sprintf("**%s %s** - %s\n", prefix, usage, description))
+			}
+			helpText.WriteString("\n")
+		}
+		
+		if len(channelCommands) > 0 {
+			helpText.WriteString("**Channel Management:**\n")
+			for _, cmd := range channelCommands {
+				description := generateDescription(cmd)
+				usage := generateUsage(cmd)
+				helpText.WriteString(fmt.Sprintf("**%s %s** - %s\n", prefix, usage, description))
+			}
+			helpText.WriteString("\n")
+		}
+		
+		if len(configCommands) > 0 {
+			helpText.WriteString("**Server Configuration:**\n")
+			for _, cmd := range configCommands {
+				description := generateDescription(cmd)
+				usage := generateUsage(cmd)
+				helpText.WriteString(fmt.Sprintf("**%s %s** - %s\n", prefix, usage, description))
+			}
+			helpText.WriteString("\n")
+		}
+		
+		if len(otherCommands) > 0 {
+			helpText.WriteString("**Other Commands:**\n")
+			for _, cmd := range otherCommands {
+				description := generateDescription(cmd)
+				usage := generateUsage(cmd)
+				helpText.WriteString(fmt.Sprintf("**%s %s** - %s\n", prefix, usage, description))
+			}
+			helpText.WriteString("\n")
+		}
+		
+		// Add triggers section if any triggers are registered
+		if len(mb.triggers) > 0 {
+			helpText.WriteString("**Triggers:**\n")
+			helpText.WriteString("Say words like: ")
+			triggerWords := []string{}
+			for trigger := range mb.triggers {
+				triggerWords = append(triggerWords, fmt.Sprintf("\"%s\"", trigger))
+			}
+			helpText.WriteString(strings.Join(triggerWords, ", "))
+		}
+		
 		embed := mb.CreateEmbed("Available Commands 📋", helpText.String(), 0x00ff00)
 		mb.SendEmbed(s, m.ChannelID, embed)
 	}
+}
+
+// Helper functions for command categorization
+func isBasicCommand(cmdName string) bool {
+	basicPatterns := []string{"ping", "info", "echo", "help"}
+	for _, pattern := range basicPatterns {
+		if strings.Contains(cmdName, pattern) {
+			return true
+		}
+	}
+	return false
+}
+
+func isChannelCommand(cmdName string) bool {
+	channelPatterns := []string{"channel", "create", "delete", "list"}
+	for _, pattern := range channelPatterns {
+		if strings.Contains(cmdName, pattern) && !strings.Contains(cmdName, "server") && !strings.Contains(cmdName, "config") {
+			return true
+		}
+	}
+	return false
+}
+
+func isConfigCommand(cmdName string) bool {
+	configPatterns := []string{"server", "config", "setup", "preview"}
+	for _, pattern := range configPatterns {
+		if strings.Contains(cmdName, pattern) {
+			return true
+		}
+	}
+	return false
+}
+
+// Generate description based on command name
+func generateDescription(cmdName string) string {
+	descriptions := map[string]string{
+		"ping":           "Check if bot is responsive",
+		"info":           "Show bot information", 
+		"echo":           "Echo back your message",
+		"createchannel":  "Create a new channel",
+		"deletechannel":  "Delete a channel",
+		"listchannels":   "List all server channels",
+		"channelinfo":    "Show channel information",
+		"setupserver":    "Set up channels from configuration",
+		"deleteserver":   "Remove channels from configuration",
+		"listconfigs":    "List available server configurations",
+		"previewconfig":  "Preview channels that will be created",
+		"previewdelete":  "Preview channels that will be deleted",
+	}
+	
+	if desc, exists := descriptions[cmdName]; exists {
+		return desc
+	}
+	
+	// Generate generic description based on command name
+	return fmt.Sprintf("Execute %s command", cmdName)
+}
+
+// Generate usage based on command name  
+func generateUsage(cmdName string) string {
+	usages := map[string]string{
+		"ping":           "ping",
+		"info":           "info",
+		"echo":           "echo <message>",
+		"createchannel":  "createchannel <type> <name>",
+		"deletechannel":  "deletechannel <name>", 
+		"listchannels":   "listchannels",
+		"channelinfo":    "channelinfo [name]",
+		"setupserver":    "setupserver <type>",
+		"deleteserver":   "deleteserver <type> CONFIRM DELETE",
+		"listconfigs":    "listconfigs",
+		"previewconfig":  "previewconfig <type>",
+		"previewdelete":  "previewdelete <type>",
+	}
+	
+	if usage, exists := usages[cmdName]; exists {
+		return usage
+	}
+	
+	// Default usage is just the command name
+	return cmdName
 }
 
 // --- Built-in Trigger Handlers ---
