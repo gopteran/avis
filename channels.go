@@ -281,7 +281,7 @@ func ChannelInfoCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 			mb.SendMessage(s, m.ChannelID, fmt.Sprintf("Channel '%s' not found.", channelName))
 			return
 		}
-		}
+	}
 
 	if err != nil {
 		mb.SendMessage(s, m.ChannelID, fmt.Sprintf("Error getting channel info: %v", err))

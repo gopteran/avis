@@ -188,11 +188,11 @@ func PingCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 // HelpCommand displays available commands dynamically
 func HelpCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 	mb := &MessageBot{}
-	
+
 	// Get the actual messageBot instance to access registered commands
 	// We'll need to pass this differently, but for now let's create a static version
 	// that fixes the formatting issue
-	
+
 	helpText := fmt.Sprintf(`**Basic Commands:**
 **%s ping** - Check if bot is responsive
 **%s help** - Show this help message
@@ -216,7 +216,7 @@ func HelpCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 Say "hello", "hi", or "hey" for a greeting!
 Say "goodbye" or "bye" for a farewell!`,
 		prefix, prefix, prefix, prefix, // Basic commands (4)
-		prefix, prefix, prefix, prefix, // Channel management (4)  
+		prefix, prefix, prefix, prefix, // Channel management (4)
 		prefix, prefix, prefix, prefix, prefix) // Server configuration (5)
 
 	embed := mb.CreateEmbed("Available Commands 📋", helpText, 0x00ff00)
@@ -244,17 +244,17 @@ func DynamicHelpCommand(mb *MessageBot) func(*bot.MessageCreate, *bot.Session, [
 
 		// Add default commands if not already registered with info
 		defaultCommands := map[string]CommandInfo{
-			"ping": {Name: "ping", Description: "Check if bot is responsive", Usage: "ping", Category: "Basic"},
-			"help": {Name: "help", Description: "Show this help message", Usage: "help", Category: "Basic"},
-			"info": {Name: "info", Description: "Show bot information", Usage: "info", Category: "Basic"},
-			"echo": {Name: "echo", Description: "Echo back your message", Usage: "echo <message>", Category: "Basic"},
+			"ping":          {Name: "ping", Description: "Check if bot is responsive", Usage: "ping", Category: "Basic"},
+			"help":          {Name: "help", Description: "Show this help message", Usage: "help", Category: "Basic"},
+			"info":          {Name: "info", Description: "Show bot information", Usage: "info", Category: "Basic"},
+			"echo":          {Name: "echo", Description: "Echo back your message", Usage: "echo <message>", Category: "Basic"},
 			"createchannel": {Name: "createchannel", Description: "Create a channel", Usage: "createchannel <type> <name>", Category: "Channel"},
 			"deletechannel": {Name: "deletechannel", Description: "Delete a channel", Usage: "deletechannel <name>", Category: "Channel"},
-			"listchannels": {Name: "listchannels", Description: "List all server channels", Usage: "listchannels", Category: "Channel"},
-			"channelinfo": {Name: "channelinfo", Description: "Show channel information", Usage: "channelinfo [name]", Category: "Channel"},
-			"setupserver": {Name: "setupserver", Description: "Set up channels from config", Usage: "setupserver <type>", Category: "Configuration"},
-			"deleteserver": {Name: "deleteserver", Description: "Remove channels from config", Usage: "deleteserver <type> CONFIRM DELETE", Category: "Configuration"},
-			"listconfigs": {Name: "listconfigs", Description: "List available server configurations", Usage: "listconfigs", Category: "Configuration"},
+			"listchannels":  {Name: "listchannels", Description: "List all server channels", Usage: "listchannels", Category: "Channel"},
+			"channelinfo":   {Name: "channelinfo", Description: "Show channel information", Usage: "channelinfo [name]", Category: "Channel"},
+			"setupserver":   {Name: "setupserver", Description: "Set up channels from config", Usage: "setupserver <type>", Category: "Configuration"},
+			"deleteserver":  {Name: "deleteserver", Description: "Remove channels from config", Usage: "deleteserver <type> CONFIRM DELETE", Category: "Configuration"},
+			"listconfigs":   {Name: "listconfigs", Description: "List available server configurations", Usage: "listconfigs", Category: "Configuration"},
 			"previewconfig": {Name: "previewconfig", Description: "Preview what channels will be created", Usage: "previewconfig <type>", Category: "Configuration"},
 			"previewdelete": {Name: "previewdelete", Description: "Preview what channels will be deleted", Usage: "previewdelete <type>", Category: "Configuration"},
 		}
@@ -271,7 +271,7 @@ func DynamicHelpCommand(mb *MessageBot) func(*bot.MessageCreate, *bot.Session, [
 
 		// Build help text
 		var helpText strings.Builder
-		
+
 		categoryOrder := []string{"Basic", "Channel", "Configuration", "Other"}
 		for _, categoryName := range categoryOrder {
 			commands := categories[categoryName]
