@@ -43,6 +43,15 @@ func main() {
 	messageBot.RegisterCommand("previewconfig", PreviewConfigCommand)
 	messageBot.RegisterCommand("previewdelete", PreviewDeleteCommand)
 
+	// Register role management commands
+	messageBot.RegisterCommand("createrole", CreateRoleCommand)
+	messageBot.RegisterCommand("deleterole", DeleteRoleCommand)
+	messageBot.RegisterCommand("listroles", ListRolesCommand)
+	messageBot.RegisterCommand("assignrole", AssignRoleCommand)
+	messageBot.RegisterCommand("removerole", RemoveRoleCommand)
+	messageBot.RegisterCommand("setuproles", SetupRolesCommand)
+	messageBot.RegisterCommand("deleteroles", DeleteRolesCommand)
+
 	// Register built-in triggers
 	messageBot.RegisterTrigger("hello", HelloTrigger)
 	messageBot.RegisterTrigger("hi", HelloTrigger)

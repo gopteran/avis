@@ -228,32 +228,35 @@ func DynamicHelpCommand(mb *MessageBot) func(*bot.MessageCreate, *bot.Session, [
 	return func(m *bot.MessageCreate, s *bot.Session, args []string) {
 		// Generate help from actually registered commands
 		var helpText strings.Builder
-		
+
 		// Group commands by inferred category
 		basicCommands := []string{}
 		channelCommands := []string{}
+		roleCommands := []string{}
 		configCommands := []string{}
 		otherCommands := []string{}
-		
+
 		// Sort all registered commands into categories based on name patterns
 		for cmdName := range mb.commands {
 			// Skip help command to avoid recursion
 			if cmdName == "help" {
 				continue
 			}
-			
+
 			// Categorize based on command name patterns
 			if isBasicCommand(cmdName) {
 				basicCommands = append(basicCommands, cmdName)
 			} else if isChannelCommand(cmdName) {
 				channelCommands = append(channelCommands, cmdName)
+			} else if isRoleCommand(cmdName) {
+				roleCommands = append(roleCommands, cmdName)
 			} else if isConfigCommand(cmdName) {
 				configCommands = append(configCommands, cmdName)
 			} else {
 				otherCommands = append(otherCommands, cmdName)
 			}
 		}
-		
+
 		// Build help text for each category
 		if len(basicCommands) > 0 {
 			helpText.WriteString("**Basic Commands:**\n")
@@ -264,7 +267,7 @@ func DynamicHelpCommand(mb *MessageBot) func(*bot.MessageCreate, *bot.Session, [
 			}
 			helpText.WriteString("\n")
 		}
-		
+
 		if len(channelCommands) > 0 {
 			helpText.WriteString("**Channel Management:**\n")
 			for _, cmd := range channelCommands {
@@ -274,7 +277,17 @@ func DynamicHelpCommand(mb *MessageBot) func(*bot.MessageCreate, *bot.Session, [
 			}
 			helpText.WriteString("\n")
 		}
-		
+
+		if len(roleCommands) > 0 {
+			helpText.WriteString("**Role Management:**\n")
+			for _, cmd := range roleCommands {
+				description := generateDescription(cmd)
+				usage := generateUsage(cmd)
+				helpText.WriteString(fmt.Sprintf("**%s %s** - %s\n", prefix, usage, description))
+			}
+			helpText.WriteString("\n")
+		}
+
 		if len(configCommands) > 0 {
 			helpText.WriteString("**Server Configuration:**\n")
 			for _, cmd := range configCommands {
@@ -284,7 +297,7 @@ func DynamicHelpCommand(mb *MessageBot) func(*bot.MessageCreate, *bot.Session, [
 			}
 			helpText.WriteString("\n")
 		}
-		
+
 		if len(otherCommands) > 0 {
 			helpText.WriteString("**Other Commands:**\n")
 			for _, cmd := range otherCommands {
@@ -294,7 +307,7 @@ func DynamicHelpCommand(mb *MessageBot) func(*bot.MessageCreate, *bot.Session, [
 			}
 			helpText.WriteString("\n")
 		}
-		
+
 		// Add triggers section if any triggers are registered
 		if len(mb.triggers) > 0 {
 			helpText.WriteString("**Triggers:**\n")
@@ -305,7 +318,7 @@ func DynamicHelpCommand(mb *MessageBot) func(*bot.MessageCreate, *bot.Session, [
 			}
 			helpText.WriteString(strings.Join(triggerWords, ", "))
 		}
-		
+
 		embed := mb.CreateEmbed("Available Commands 📋", helpText.String(), 0x00ff00)
 		mb.SendEmbed(s, m.ChannelID, embed)
 	}
@@ -332,6 +345,16 @@ func isChannelCommand(cmdName string) bool {
 	return false
 }
 
+func isRoleCommand(cmdName string) bool {
+	rolePatterns := []string{"role", "assign", "remove"}
+	for _, pattern := range rolePatterns {
+		if strings.Contains(cmdName, pattern) && !strings.Contains(cmdName, "server") {
+			return true
+		}
+	}
+	return false
+}
+
 func isConfigCommand(cmdName string) bool {
 	configPatterns := []string{"server", "config", "setup", "preview"}
 	for _, pattern := range configPatterns {
@@ -345,49 +368,63 @@ func isConfigCommand(cmdName string) bool {
 // Generate description based on command name
 func generateDescription(cmdName string) string {
 	descriptions := map[string]string{
-		"ping":           "Check if bot is responsive",
-		"info":           "Show bot information", 
-		"echo":           "Echo back your message",
-		"createchannel":  "Create a new channel",
-		"deletechannel":  "Delete a channel",
-		"listchannels":   "List all server channels",
-		"channelinfo":    "Show channel information",
-		"setupserver":    "Set up channels from configuration",
-		"deleteserver":   "Remove channels from configuration",
-		"listconfigs":    "List available server configurations",
-		"previewconfig":  "Preview channels that will be created",
-		"previewdelete":  "Preview channels that will be deleted",
+		"ping":          "Check if bot is responsive",
+		"info":          "Show bot information",
+		"echo":          "Echo back your message",
+		"createchannel": "Create a new channel",
+		"deletechannel": "Delete a channel",
+		"listchannels":  "List all server channels",
+		"channelinfo":   "Show channel information",
+		"createrole":    "Create a new role",
+		"deleterole":    "Delete a role",
+		"listroles":     "List all server roles",
+		"assignrole":    "Assign a role to a user",
+		"removerole":    "Remove a role from a user",
+		"setuproles":    "Set up roles from configuration",
+		"deleteroles":   "Remove roles from configuration",
+		"setupserver":   "Set up channels from configuration",
+		"deleteserver":  "Remove channels from configuration",
+		"listconfigs":   "List available server configurations",
+		"previewconfig": "Preview channels that will be created",
+		"previewdelete": "Preview channels that will be deleted",
 	}
-	
+
 	if desc, exists := descriptions[cmdName]; exists {
 		return desc
 	}
-	
+
 	// Generate generic description based on command name
 	return fmt.Sprintf("Execute %s command", cmdName)
 }
 
-// Generate usage based on command name  
+// Generate usage based on command name
 func generateUsage(cmdName string) string {
 	usages := map[string]string{
-		"ping":           "ping",
-		"info":           "info",
-		"echo":           "echo <message>",
-		"createchannel":  "createchannel <type> <name>",
-		"deletechannel":  "deletechannel <name>", 
-		"listchannels":   "listchannels",
-		"channelinfo":    "channelinfo [name]",
-		"setupserver":    "setupserver <type>",
-		"deleteserver":   "deleteserver <type> CONFIRM DELETE",
-		"listconfigs":    "listconfigs",
-		"previewconfig":  "previewconfig <type>",
-		"previewdelete":  "previewdelete <type>",
+		"ping":          "ping",
+		"info":          "info",
+		"echo":          "echo <message>",
+		"createchannel": "createchannel <type> <name>",
+		"deletechannel": "deletechannel <name>",
+		"listchannels":  "listchannels",
+		"channelinfo":   "channelinfo [name]",
+		"createrole":    "createrole <name> [color] [permissions...]",
+		"deleterole":    "deleterole <name>",
+		"listroles":     "listroles",
+		"assignrole":    "assignrole <user> <role>",
+		"removerole":    "removerole <user> <role>",
+		"setuproles":    "setuproles <type>",
+		"deleteroles":   "deleteroles <type> CONFIRM DELETE",
+		"setupserver":   "setupserver <type>",
+		"deleteserver":  "deleteserver <type> CONFIRM DELETE",
+		"listconfigs":   "listconfigs",
+		"previewconfig": "previewconfig <type>",
+		"previewdelete": "previewdelete <type>",
 	}
-	
+
 	if usage, exists := usages[cmdName]; exists {
 		return usage
 	}
-	
+
 	// Default usage is just the command name
 	return cmdName
 }
