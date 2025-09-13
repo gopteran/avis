@@ -61,7 +61,7 @@ type BotConfig struct {
 // ServerConfigs contains all server configuration types
 type ServerConfigs struct {
 	Channels ChannelsConfiguration `yaml:"channels" mapstructure:"channels"`
-	Roles    interface{}           `yaml:"roles" mapstructure:"roles"` // Will be loaded from roles.json for now
+	Roles    any                   `yaml:"roles" mapstructure:"roles"` // Will be loaded from roles.json for now
 }
 
 // LoggingConfig contains logging configuration
@@ -257,7 +257,7 @@ func (cm *ConfigManager) SaveConfig() error {
 		"default_channels": cm.channelConfig.DefaultChannels,
 		"gaming_server":    cm.channelConfig.GamingServer,
 	}
-	if cm.channelConfig.CustomServers != nil && len(cm.channelConfig.CustomServers) > 0 {
+	if len(cm.channelConfig.CustomServers) > 0 {
 		configMap["custom_servers"] = cm.channelConfig.CustomServers
 	}
 
