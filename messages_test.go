@@ -10,7 +10,7 @@ func TestMessageBot(t *testing.T) {
 	bot := NewMessageBot()
 
 	if bot == nil {
-		t.Error("Expected NewMessageBot to return a non-nil bot")
+		t.Fatal("Expected NewMessageBot to return a non-nil bot") // Use Fatal instead of Error
 	}
 
 	// Test command registration
@@ -117,17 +117,18 @@ func TestCommandCategorization(t *testing.T) {
 		function string
 		expected bool
 	}{
-		{"ping", "basic", true},
 		{"help", "basic", true},
-		{"info", "basic", true},
-		{"echo", "basic", true},
-		{"createchannel", "channel", true},
-		{"deletechannel", "channel", true},
-		{"listchannels", "channel", true},
-		{"createrole", "role", true},
-		{"deleterole", "role", true},
-		{"setupserver", "config", true},
-		{"deleteserver", "config", true},
+		{"channel-create", "channel", true},
+		{"channel-delete", "channel", true},
+		{"channels", "channel", true},
+		{"channel-info", "channel", true},
+		{"role-create", "role", true},
+		{"role-delete", "role", true},
+		{"roles", "role", true},
+		{"role-add", "role", true},
+		{"role-remove", "role", true},
+		{"role-setup", "role", true},
+		{"role-cleanup", "role", true},
 		{"randomcommand", "other", true},
 	}
 

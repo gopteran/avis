@@ -89,56 +89,31 @@ func main() {
 	// Initialize the message bot
 	messageBot := NewMessageBot()
 
-	// Register built-in commands
-	messageBot.RegisterCommand("ping", PingCommand)
-	messageBot.RegisterCommand("help", DynamicHelpCommand(messageBot))
+	// Register essential commands
+	messageBot.RegisterCommand("help", HelpCommand(messageBot))
 
-	// Register channel management commands
-	messageBot.RegisterCommand("createchannel", CreateChannelCommand)
-	messageBot.RegisterCommand("deletechannel", DeleteChannelCommand)
-	messageBot.RegisterCommand("listchannels", ListChannelsCommand)
-	messageBot.RegisterCommand("channelinfo", ChannelInfoCommand)
+	// Register channel management commands (core functionality)
+	messageBot.RegisterCommand("channel-create", CreateChannelCommand)
+	messageBot.RegisterCommand("channel-delete", DeleteChannelCommand)
+	messageBot.RegisterCommand("channels", ListChannelsCommand)
+	messageBot.RegisterCommand("channel-info", ChannelInfoCommand)
 
-	// Register channel configuration commands (TODO: Implement missing commands)
-	// messageBot.RegisterCommand("setupserver", SetupServerCommand)
-	// messageBot.RegisterCommand("deleteserver", DeleteServerCommand)
-	// messageBot.RegisterCommand("listconfigs", ListConfigsCommand)
-	// messageBot.RegisterCommand("previewconfig", PreviewConfigCommand)
-	// messageBot.RegisterCommand("previewdelete", PreviewDeleteCommand)
+	// Register role management commands (core functionality)
+	messageBot.RegisterCommand("role-create", CreateRoleCommand)
+	messageBot.RegisterCommand("role-delete", DeleteRoleCommand)
+	messageBot.RegisterCommand("roles", ListRolesCommand)
+	messageBot.RegisterCommand("role-add", AssignRoleCommand)
+	messageBot.RegisterCommand("role-remove", RemoveRoleCommand)
+	messageBot.RegisterCommand("role-setup", SetupRolesCommand)
+	messageBot.RegisterCommand("role-cleanup", DeleteRolesCommand)
 
-	// Register role management commands
-	messageBot.RegisterCommand("createrole", CreateRoleCommand)
-	messageBot.RegisterCommand("deleterole", DeleteRoleCommand)
-	messageBot.RegisterCommand("listroles", ListRolesCommand)
-	messageBot.RegisterCommand("assignrole", AssignRoleCommand)
-	messageBot.RegisterCommand("removerole", RemoveRoleCommand)
-	messageBot.RegisterCommand("setuproles", SetupRolesCommand)
-	messageBot.RegisterCommand("deleteroles", DeleteRolesCommand)
+	// Register user interaction commands
+	messageBot.RegisterCommand("user-info", UserInfoCommand)
+	messageBot.RegisterCommand("reaction-role-setup", ReactionRoleSetupCommand)
 
-
-	// // Register built-in triggers, these are for demo purposes
-	// messageBot.RegisterTrigger("hello", HelloTrigger)
-	// messageBot.RegisterTrigger("hi", HelloTrigger)
-	// messageBot.RegisterTrigger("hey", HelloTrigger)
-	// messageBot.RegisterTrigger("goodbye", GoodbyeTrigger)
-	// messageBot.RegisterTrigger("bye", GoodbyeTrigger)
-
-	// Add custom commands
-	messageBot.RegisterCommand("info", func(m *bot.MessageCreate, s *bot.Session, args []string) {
-		embed := messageBot.CreateEmbed("Bot Information",
-			"I'm Avis, your Discord bot assistant!\nBuilt with Go and discordgo library.",
-			0x0099ff)
-		messageBot.SendEmbed(s, m.ChannelID, embed)
-	})
-
-	messageBot.RegisterCommand("echo", func(m *bot.MessageCreate, s *bot.Session, args []string) {
-		if len(args) == 0 {
-			messageBot.SendMessage(s, m.ChannelID, "Please provide something to echo!")
-			return
-		}
-		echoText := fmt.Sprintf("Echo: %s", fmt.Sprintf("%v", args))
-		messageBot.SendMessage(s, m.ChannelID, echoText)
-	})
+	// Initialize user management systems
+	reactionRoleManager := NewReactionRoleManager(session)
+	userManager := NewUserManager(session)
 
 	// Set up the message handler with goroutine for non-blocking processing
 	session.AddHandler(func(s *bot.Session, m *bot.MessageCreate) {
@@ -150,6 +125,41 @@ func main() {
 				}
 			}()
 			messageBot.HandleMessage(m, s)
+		}()
+	})
+
+	// Set up reaction role handlers
+	session.AddHandler(func(s *bot.Session, r *bot.MessageReactionAdd) {
+		go func() {
+			defer func() {
+				if rec := recover(); rec != nil {
+					logrus.Errorf("Panic in reaction add handler: %v", rec)
+				}
+			}()
+			reactionRoleManager.HandleReactionAdd(s, r)
+		}()
+	})
+
+	session.AddHandler(func(s *bot.Session, r *bot.MessageReactionRemove) {
+		go func() {
+			defer func() {
+				if rec := recover(); rec != nil {
+					logrus.Errorf("Panic in reaction remove handler: %v", rec)
+				}
+			}()
+			reactionRoleManager.HandleReactionRemove(s, r)
+		}()
+	})
+
+	// Set up welcome message handler
+	session.AddHandler(func(s *bot.Session, m *bot.GuildMemberAdd) {
+		go func() {
+			defer func() {
+				if rec := recover(); rec != nil {
+					logrus.Errorf("Panic in member add handler: %v", rec)
+				}
+			}()
+			userManager.WelcomeNewMember(s, m)
 		}()
 	})
 
