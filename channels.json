@@ -1,0 +1,117 @@
+{
+  "default_channels": {
+    "categories": [
+      {
+        "name": "Community",
+        "channels": [
+          {
+            "name": "general",
+            "type": "text",
+            "topic": "General discussion for everyone"
+          },
+          {
+            "name": "introductions",
+            "type": "text",
+            "topic": "Introduce yourself to the community"
+          },
+          {
+            "name": "announcements",
+            "type": "text",
+            "topic": "Important server announcements"
+          }
+        ]
+      },
+      {
+        "name": "Voice Channels",
+        "channels": [
+          {
+            "name": "General Voice",
+            "type": "voice"
+          },
+          {
+            "name": "Gaming",
+            "type": "voice"
+          },
+          {
+            "name": "Music",
+            "type": "voice"
+          }
+        ]
+      },
+      {
+        "name": "Development",
+        "channels": [
+          {
+            "name": "coding-help",
+            "type": "text",
+            "topic": "Get help with your coding projects"
+          },
+          {
+            "name": "showcase",
+            "type": "text",
+            "topic": "Show off your latest projects"
+          },
+          {
+            "name": "resources",
+            "type": "text",
+            "topic": "Share useful development resources"
+          }
+        ]
+      }
+    ],
+    "standalone_channels": [
+      {
+        "name": "bot-commands",
+        "type": "text",
+        "topic": "Use bot commands here"
+      },
+      {
+        "name": "off-topic",
+        "type": "text", 
+        "topic": "Random discussions and memes"
+      }
+    ]
+  },
+  "gaming_server": {
+    "categories": [
+      {
+        "name": "General",
+        "channels": [
+          {
+            "name": "welcome",
+            "type": "text",
+            "topic": "Welcome to our gaming server!"
+          },
+          {
+            "name": "rules",
+            "type": "text",
+            "topic": "Server rules and guidelines"
+          }
+        ]
+      },
+      {
+        "name": "Gaming",
+        "channels": [
+          {
+            "name": "lfg",
+            "type": "text",
+            "topic": "Looking for group - find teammates!"
+          },
+          {
+            "name": "game-discussion",
+            "type": "text",
+            "topic": "Discuss your favorite games"
+          },
+          {
+            "name": "Gaming Voice 1",
+            "type": "voice"
+          },
+          {
+            "name": "Gaming Voice 2", 
+            "type": "voice"
+          }
+        ]
+      }
+    ]
+  }
+}

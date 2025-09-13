@@ -28,13 +28,20 @@ func main() {
 
 	// Register built-in commands
 	messageBot.RegisterCommand("ping", PingCommand)
-	messageBot.RegisterCommand("help", HelpCommand)
+	messageBot.RegisterCommand("help", DynamicHelpCommand(messageBot))
 
 	// Register channel management commands
 	messageBot.RegisterCommand("createchannel", CreateChannelCommand)
 	messageBot.RegisterCommand("deletechannel", DeleteChannelCommand)
 	messageBot.RegisterCommand("listchannels", ListChannelsCommand)
 	messageBot.RegisterCommand("channelinfo", ChannelInfoCommand)
+
+	// Register channel configuration commands
+	messageBot.RegisterCommand("setupserver", SetupServerCommand)
+	messageBot.RegisterCommand("deleteserver", DeleteServerCommand)
+	messageBot.RegisterCommand("listconfigs", ListConfigsCommand)
+	messageBot.RegisterCommand("previewconfig", PreviewConfigCommand)
+	messageBot.RegisterCommand("previewdelete", PreviewDeleteCommand)
 
 	// Register built-in triggers
 	messageBot.RegisterTrigger("hello", HelloTrigger)
