@@ -330,7 +330,7 @@ func (rcm *RoleConfigManager) SetupServerRoles(session *bot.Session, guildID, se
 		wg.Add(1)
 		go func(config RoleConfig) {
 			defer wg.Done()
-			
+
 			// Check if context is cancelled
 			select {
 			case <-ctx.Done():
@@ -340,7 +340,7 @@ func (rcm *RoleConfigManager) SetupServerRoles(session *bot.Session, guildID, se
 			default:
 				// Continue with role creation
 			}
-			
+
 			semaphore <- struct{}{}        // Acquire semaphore
 			defer func() { <-semaphore }() // Release semaphore
 
@@ -464,7 +464,7 @@ func (rcm *RoleConfigManager) DeleteServerRoles(session *bot.Session, guildID, s
 		wg.Add(1)
 		go func(config RoleConfig, role *bot.Role) {
 			defer wg.Done()
-			
+
 			// Check if context is cancelled
 			select {
 			case <-ctx.Done():
@@ -474,7 +474,7 @@ func (rcm *RoleConfigManager) DeleteServerRoles(session *bot.Session, guildID, s
 			default:
 				// Continue with role deletion
 			}
-			
+
 			semaphore <- struct{}{}        // Acquire semaphore
 			defer func() { <-semaphore }() // Release semaphore
 
