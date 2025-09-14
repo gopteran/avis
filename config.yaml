@@ -29,43 +29,68 @@ logging:
   # file: "/var/log/avis.log"  # Optional log file
 
 # Server Configurations
-# servers:
-#   # Channel configurations (loaded from legacy JSON for now, will be migrated to YAML)
-#   channels: {}
-#   
-#   # Role configurations (loaded from legacy JSON for now, will be migrated to YAML) 
-#   roles: {}
-
-# Future: Full server configuration in YAML format
-# servers:
-#   channels:
-#     default:
-#       categories:
-#         - name: "Community"
-#           channels:
-#             - name: "general"
-#               type: "text"
-#               topic: "General discussion for everyone"
-#             - name: "introductions" 
-#               type: "text"
-#               topic: "Introduce yourself to the community"
-#         - name: "Voice Channels"
-#           channels:
-#             - name: "General Voice"
-#               type: "voice"
-#             - name: "Gaming"
-#               type: "voice"
-#       standalone_channels:
-#         - name: "welcome"
-#           type: "text"
-#           topic: "Welcome to the server!"
-#   
-#   roles:
-#     default:
-#       admin_roles:
-#         - name: "Admin"
-#           color: "#ff0000"
-#           permissions: ["ADMINISTRATOR"]
-#           hoist: true
-#           mentionable: false
-#           position: 10
+servers:
+  # Channel configurations
+  channels:
+    default_channels:
+      categories:
+        - name: "Community"
+          channels:
+            - name: "general"
+              type: "text"
+              topic: "General discussion for everyone"
+            - name: "introductions"
+              type: "text"
+              topic: "Introduce yourself to the community"
+            - name: "announcements"
+              type: "text"
+              topic: "Important server announcements"
+        - name: "Voice Channels"
+          channels:
+            - name: "General Voice"
+              type: "voice"
+            - name: "Gaming"
+              type: "voice"
+            - name: "Music"
+              type: "voice"
+        - name: "Development"
+          channels:
+            - name: "coding-help"
+              type: "text"
+              topic: "Get help with your coding projects"
+            - name: "showcase"
+              type: "text"
+              topic: "Show off your latest projects"
+      standalone_channels:
+        - name: "welcome"
+          type: "text"
+          topic: "Welcome to the server!"
+    
+    gaming_server:
+      categories:
+        - name: "General"
+          channels:
+            - name: "general-gaming"
+              type: "text"
+              topic: "General gaming discussion"
+            - name: "lfg"
+              type: "text"
+              topic: "Looking for group - find players here"
+            - name: "tournaments"
+              type: "text"
+              topic: "Tournament announcements and discussion"
+        - name: "Gaming"
+          channels:
+            - name: "Game Room 1"
+              type: "voice"
+            - name: "Game Room 2"
+              type: "voice"
+            - name: "Game Room 3"
+              type: "voice"
+      standalone_channels: []
+    
+    # Custom servers can be added here
+    custom_servers: {}
+  
+  # Role configurations (placeholder - will be loaded from roles handling code)
+  roles: {}

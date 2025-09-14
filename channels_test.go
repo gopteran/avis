@@ -6,7 +6,7 @@ import (
 
 func TestChannelConfiguration(t *testing.T) {
 	// Test loading the channel configuration
-	configManager, err := NewConfigManager("channels.json")
+	configManager, err := NewConfigManager()
 	if err != nil {
 		t.Fatalf("Failed to load channel configuration: %v", err)
 	}
@@ -27,7 +27,7 @@ func TestChannelConfiguration(t *testing.T) {
 }
 
 func TestGamingConfiguration(t *testing.T) {
-	configManager, err := NewConfigManager("channels.json")
+	configManager, err := NewConfigManager()
 	if err != nil {
 		t.Fatalf("Failed to load channel configuration: %v", err)
 	}
@@ -58,7 +58,7 @@ func TestGamingConfiguration(t *testing.T) {
 }
 
 func TestChannelTypes(t *testing.T) {
-	configManager, err := NewConfigManager("channels.json")
+	configManager, err := NewConfigManager()
 	if err != nil {
 		t.Fatalf("Failed to load channel configuration: %v", err)
 	}
@@ -93,7 +93,7 @@ func TestChannelTypes(t *testing.T) {
 }
 
 func TestServerTypes(t *testing.T) {
-	configManager, err := NewConfigManager("channels.json")
+	configManager, err := NewConfigManager()
 	if err != nil {
 		t.Fatalf("Failed to load channel configuration: %v", err)
 	}
@@ -116,7 +116,7 @@ func TestServerTypes(t *testing.T) {
 }
 
 func TestChannelTopics(t *testing.T) {
-	configManager, err := NewConfigManager("channels.json")
+	configManager, err := NewConfigManager()
 	if err != nil {
 		t.Fatalf("Failed to load channel configuration: %v", err)
 	}

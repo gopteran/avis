@@ -37,7 +37,7 @@ func TestEnvironmentVariableConfig(t *testing.T) {
 	}()
 
 	// Create config manager
-	configManager, err := NewConfigManager("channels.json")
+	configManager, err := NewConfigManager()
 	if err != nil {
 		t.Fatalf("Failed to create config manager: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestConfigDefaults(t *testing.T) {
 	}()
 
 	// Create config manager
-	configManager, err := NewConfigManager("channels.json")
+	configManager, err := NewConfigManager()
 	if err != nil {
 		t.Fatalf("Failed to create config manager: %v", err)
 	}
@@ -145,7 +145,7 @@ func TestConfigValidation(t *testing.T) {
 		}
 	}()
 
-	_, err := NewConfigManager("channels.json")
+	_, err := NewConfigManager()
 	if err == nil {
 		t.Error("Expected error for invalid logging level")
 	}

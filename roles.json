@@ -1,176 +1,49 @@
 {
-  "default_roles": {
-    "admin_roles": [
+  "dev_teams": {
+    "leadership_teams": [
       {
-        "name": "Admin",
-        "color": "#ff0000",
-        "permissions": ["ADMINISTRATOR"],
-        "hoist": true,
-        "mentionable": false,
-        "position": 10
-      },
-      {
-        "name": "Moderator", 
-        "color": "#ff9900",
-        "permissions": [
-          "MANAGE_MESSAGES",
-          "MANAGE_CHANNELS",
-          "KICK_MEMBERS",
-          "BAN_MEMBERS",
-          "MUTE_MEMBERS"
-        ],
+        "name": "Pathfinders",
+        "color": "#FF5733",
+        "permissions": ["MANAGE_CHANNELS", "MANAGE_ROLES"],
         "hoist": true,
         "mentionable": true,
-        "position": 9
+        "position": 10
       }
     ],
-    "staff_roles": [
+    "security_teams": [
       {
-        "name": "Helper",
-        "color": "#00ff00", 
+        "name": "Gryphons",
+        "color": "#0099FF",
         "permissions": ["MANAGE_MESSAGES"],
         "hoist": true,
         "mentionable": true,
-        "position": 8
+        "position": 12
       }
     ],
-    "member_roles": [
+    "qa_teams": [
       {
-        "name": "Member",
-        "color": "#0099ff",
-        "permissions": [
-          "VIEW_CHANNEL",
-          "SEND_MESSAGES",
-          "READ_MESSAGE_HISTORY",
-          "USE_EXTERNAL_EMOJIS",
-          "ADD_REACTIONS"
-        ],
-        "hoist": false,
-        "mentionable": false,
-        "position": 2
-      },
-      {
-        "name": "Verified",
-        "color": "#00ffaa",
-        "permissions": [
-          "VIEW_CHANNEL",
-          "SEND_MESSAGES", 
-          "READ_MESSAGE_HISTORY",
-          "USE_EXTERNAL_EMOJIS",
-          "ADD_REACTIONS",
-          "ATTACH_FILES",
-          "EMBED_LINKS"
-        ],
-        "hoist": false,
-        "mentionable": false,
-        "position": 3
-      }
-    ],
-    "special_roles": [
-      {
-        "name": "Bot",
-        "color": "#aa00ff",
-        "permissions": [
-          "VIEW_CHANNEL",
-          "SEND_MESSAGES",
-          "MANAGE_MESSAGES",
-          "EMBED_LINKS",
-          "ATTACH_FILES",
-          "READ_MESSAGE_HISTORY",
-          "USE_EXTERNAL_EMOJIS",
-          "ADD_REACTIONS"
-        ],
-        "hoist": true,
-        "mentionable": false,
-        "position": 7
-      }
-    ]
-  },
-  "gaming_server": {
-    "admin_roles": [
-      {
-        "name": "Server Owner",
-        "color": "#ff0000",
-        "permissions": ["ADMINISTRATOR"],
-        "hoist": true,
-        "mentionable": false,
-        "position": 10
-      }
-    ],
-    "staff_roles": [
-      {
-        "name": "Game Master",
-        "color": "#ff6600",
-        "permissions": [
-          "MANAGE_MESSAGES",
-          "MANAGE_CHANNELS",
-          "KICK_MEMBERS",
-          "MOVE_MEMBERS"
-        ],
+        "name": "Sentinels",
+        "color": "#00FF99",
+        "permissions": ["MANAGE_MESSAGES"],
         "hoist": true,
         "mentionable": true,
-        "position": 8
+        "position": 11
       }
     ],
-    "member_roles": [
-      {
-        "name": "Gamer",
-        "color": "#00ff99",
-        "permissions": [
-          "VIEW_CHANNEL",
-          "SEND_MESSAGES",
-          "READ_MESSAGE_HISTORY",
-          "CONNECT",
-          "SPEAK",
-          "USE_VAD"
-        ],
-        "hoist": false,
-        "mentionable": false,
-        "position": 3
-      }
-    ],
-    "game_roles": [
-      {
-        "name": "Minecraft Player",
-        "color": "#8b4513",
-        "permissions": [],
-        "hoist": false,
-        "mentionable": true,
-        "position": 2
-      },
-      {
-        "name": "Valorant Player",
-        "color": "#ff4444",
-        "permissions": [],
-        "hoist": false,
-        "mentionable": true,
-        "position": 2
-      },
-      {
-        "name": "League Player",
-        "color": "#c89b3c",
-        "permissions": [],
-        "hoist": false,
-        "mentionable": true,
-        "position": 2
-      }
-    ]
-  },
-  "dev_teams": {
     "backend_teams": [
       {
+        "name": "Ravens",
+        "color": "#FF9900",
+        "permissions": ["SEND_MESSAGES"],
+        "hoist": false,
+        "mentionable": true,
+        "position": 7
+      },
+      {
         "name": "Keelers",
-        "color": "#8B4513",
-        "permissions": [
-          "VIEW_CHANNEL",
-          "SEND_MESSAGES",
-          "READ_MESSAGE_HISTORY",
-          "USE_EXTERNAL_EMOJIS",
-          "ADD_REACTIONS",
-          "ATTACH_FILES",
-          "EMBED_LINKS"
-        ],
-        "hoist": true,
+        "color": "#9900FF",
+        "permissions": ["SEND_MESSAGES"],
+        "hoist": false,
         "mentionable": true,
         "position": 6
       }
@@ -178,164 +51,71 @@
     "frontend_teams": [
       {
         "name": "Zephyrs",
-        "color": "#00CED1",
-        "permissions": [
-          "VIEW_CHANNEL",
-          "SEND_MESSAGES",
-          "READ_MESSAGE_HISTORY",
-          "USE_EXTERNAL_EMOJIS",
-          "ADD_REACTIONS",
-          "ATTACH_FILES",
-          "EMBED_LINKS"
-        ],
-        "hoist": true,
-        "mentionable": true,
-        "position": 6
-      }
-    ],
-    "security_teams": [
-      {
-        "name": "Gryphons",
-        "color": "#8B0000",
-        "permissions": [
-          "VIEW_CHANNEL",
-          "SEND_MESSAGES",
-          "READ_MESSAGE_HISTORY",
-          "USE_EXTERNAL_EMOJIS",
-          "ADD_REACTIONS",
-          "ATTACH_FILES",
-          "EMBED_LINKS",
-          "MANAGE_MESSAGES"
-        ],
-        "hoist": true,
-        "mentionable": true,
-        "position": 8
-      },
-      {
-        "name": "Sentinels",
-        "color": "#FF4500",
-        "permissions": [
-          "VIEW_CHANNEL",
-          "SEND_MESSAGES",
-          "READ_MESSAGE_HISTORY",
-          "USE_EXTERNAL_EMOJIS",
-          "ADD_REACTIONS",
-          "ATTACH_FILES",
-          "EMBED_LINKS",
-          "MANAGE_MESSAGES"
-        ],
-        "hoist": true,
-        "mentionable": true,
-        "position": 7
-      }
-    ],
-    "qa_teams": [
-      {
-        "name": "Ravens",
-        "color": "#2F4F4F",
-        "permissions": [
-          "VIEW_CHANNEL",
-          "SEND_MESSAGES",
-          "READ_MESSAGE_HISTORY",
-          "USE_EXTERNAL_EMOJIS",
-          "ADD_REACTIONS",
-          "ATTACH_FILES",
-          "EMBED_LINKS"
-        ],
-        "hoist": true,
+        "color": "#99FF00",
+        "permissions": ["SEND_MESSAGES"],
+        "hoist": false,
         "mentionable": true,
         "position": 5
+      },
+      {
+        "name": "Prowlers",
+        "color": "#FF0099",
+        "permissions": ["SEND_MESSAGES"],
+        "hoist": false,
+        "mentionable": true,
+        "position": 4
       }
     ],
     "dev_teams": [
       {
-        "name": "Prowlers",
-        "color": "#4B0082",
-        "permissions": [
-          "VIEW_CHANNEL",
-          "SEND_MESSAGES",
-          "READ_MESSAGE_HISTORY",
-          "USE_EXTERNAL_EMOJIS",
-          "ADD_REACTIONS",
-          "ATTACH_FILES",
-          "EMBED_LINKS"
-        ],
-        "hoist": true,
-        "mentionable": true,
-        "position": 5
-      },
-      {
         "name": "Chatterers",
-        "color": "#6A5ACD",
-        "permissions": [
-          "VIEW_CHANNEL",
-          "SEND_MESSAGES",
-          "READ_MESSAGE_HISTORY",
-          "USE_EXTERNAL_EMOJIS",
-          "ADD_REACTIONS",
-          "ATTACH_FILES",
-          "EMBED_LINKS"
-        ],
-        "hoist": true,
+        "color": "#0099FF",
+        "permissions": ["SEND_MESSAGES"],
+        "hoist": false,
         "mentionable": true,
-        "position": 4
+        "position": 3
       }
     ],
     "infrastructure_teams": [
       {
         "name": "Harriers",
-        "color": "#B22222",
-        "permissions": [
-          "VIEW_CHANNEL",
-          "SEND_MESSAGES",
-          "READ_MESSAGE_HISTORY",
-          "USE_EXTERNAL_EMOJIS",
-          "ADD_REACTIONS",
-          "ATTACH_FILES",
-          "EMBED_LINKS",
-          "MANAGE_CHANNELS"
-        ],
-        "hoist": true,
+        "color": "#FF9999",
+        "permissions": ["SEND_MESSAGES"],
+        "hoist": false,
         "mentionable": true,
-        "position": 7
+        "position": 2
       }
     ],
     "documentation_teams": [
       {
         "name": "Archivists",
-        "color": "#DAA520",
-        "permissions": [
-          "VIEW_CHANNEL",
-          "SEND_MESSAGES",
-          "READ_MESSAGE_HISTORY",
-          "USE_EXTERNAL_EMOJIS",
-          "ADD_REACTIONS",
-          "ATTACH_FILES",
-          "EMBED_LINKS"
-        ],
-        "hoist": true,
+        "color": "#99FFFF",
+        "permissions": ["SEND_MESSAGES"],
+        "hoist": false,
         "mentionable": true,
-        "position": 4
+        "position": 1
+      }
+    ]
+  },
+  "github_teams": {
+    "admin_roles": [
+      {
+        "name": "Repository Admin",
+        "color": "#FF0000",
+        "permissions": ["ADMINISTRATOR"],
+        "hoist": true,
+        "mentionable": false,
+        "position": 15
       }
     ],
-    "leadership_teams": [
+    "member_roles": [
       {
-        "name": "Pathfinders",
-        "color": "#FF1493",
-        "permissions": [
-          "VIEW_CHANNEL",
-          "SEND_MESSAGES",
-          "READ_MESSAGE_HISTORY",
-          "USE_EXTERNAL_EMOJIS",
-          "ADD_REACTIONS",
-          "ATTACH_FILES",
-          "EMBED_LINKS",
-          "MANAGE_MESSAGES",
-          "MANAGE_CHANNELS"
-        ],
-        "hoist": true,
+        "name": "Contributors",
+        "color": "#00FF99",
+        "permissions": ["SEND_MESSAGES"],
+        "hoist": false,
         "mentionable": true,
-        "position": 9
+        "position": 4
       }
     ]
   }

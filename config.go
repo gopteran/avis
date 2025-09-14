@@ -75,22 +75,16 @@ type LoggingConfig struct {
 type ConfigManager struct {
 	appConfig *AppConfig
 	viper     *viper.Viper
-
-	// Backward compatibility with existing channel config system
-	channelConfig *ChannelsConfiguration
-	configFile    string
 }
 
-// NewConfigManager creates a new configuration manager with backward compatibility
-func NewConfigManager(configFile string) (*ConfigManager, error) {
+// NewConfigManager creates a new configuration manager
+func NewConfigManager() (*ConfigManager, error) {
 	cm := &ConfigManager{
-		appConfig:     &AppConfig{},
-		viper:         viper.New(),
-		channelConfig: &ChannelsConfiguration{},
-		configFile:    configFile,
+		appConfig: &AppConfig{},
+		viper:     viper.New(),
 	}
 
-	// Try to load new YAML config first, then fall back to old JSON system
+	// Load configuration
 	if err := cm.LoadConfig(); err != nil {
 		return nil, err
 	}
@@ -118,12 +112,10 @@ func (cm *ConfigManager) LoadConfig() error {
 	cm.viper.SetEnvPrefix("AVIS")
 	cm.viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 
-	// Try to read YAML config file
-	yamlConfigFound := true
+	// Read YAML config file
 	if err := cm.viper.ReadInConfig(); err != nil {
 		if _, ok := err.(viper.ConfigFileNotFoundError); ok {
 			logrus.Warn("No YAML config file found, using defaults and environment variables")
-			yamlConfigFound = false
 		} else {
 			return fmt.Errorf("error reading YAML config file: %w", err)
 		}
@@ -131,22 +123,9 @@ func (cm *ConfigManager) LoadConfig() error {
 		logrus.Infof("Using YAML config file: %s", cm.viper.ConfigFileUsed())
 	}
 
-	// Unmarshal main configuration
-	if yamlConfigFound {
-		if err := cm.viper.Unmarshal(cm.appConfig); err != nil {
-			return fmt.Errorf("error unmarshaling YAML config: %w", err)
-		}
-	}
-
-	// Load channel configuration from YAML if available, otherwise fall back to JSON
-	if yamlConfigFound && cm.viper.IsSet("servers.channels") {
-		cm.channelConfig = &cm.appConfig.Servers.Channels
-		logrus.Info("Using channel configuration from YAML config")
-	} else {
-		// Fall back to old JSON system for backward compatibility
-		if err := cm.loadLegacyChannelConfig(); err != nil {
-			return fmt.Errorf("failed to load legacy channel config: %w", err)
-		}
+	// Unmarshal configuration
+	if err := cm.viper.Unmarshal(cm.appConfig); err != nil {
+		return fmt.Errorf("error unmarshaling YAML config: %w", err)
 	}
 
 	// Validate configuration
@@ -157,23 +136,6 @@ func (cm *ConfigManager) LoadConfig() error {
 	return nil
 }
 
-// loadLegacyChannelConfig loads channels from the old JSON file system
-func (cm *ConfigManager) loadLegacyChannelConfig() error {
-	// Use existing JSON loading logic for backward compatibility
-	legacyViper := viper.New()
-	legacyViper.SetConfigFile(cm.configFile)
-
-	if err := legacyViper.ReadInConfig(); err != nil {
-		return fmt.Errorf("error reading legacy channel config: %w", err)
-	}
-
-	if err := legacyViper.Unmarshal(cm.channelConfig); err != nil {
-		return fmt.Errorf("error unmarshaling legacy channel config: %w", err)
-	}
-
-	logrus.Infof("Loaded legacy channel configuration from %s", cm.configFile)
-	return nil
-}
 
 // setDefaults sets default configuration values
 func (cm *ConfigManager) setDefaults() {
@@ -230,46 +192,29 @@ func (cm *ConfigManager) GetBotPrefix() string {
 	return cm.appConfig.Bot.Prefix
 }
 
-// GetServerConfig gets configuration for a specific server type (backward compatibility)
+// GetServerConfig gets configuration for a specific server type
 func (cm *ConfigManager) GetServerConfig(serverType string) (*ServerConfig, error) {
 	switch strings.ToLower(serverType) {
 	case "default", "":
-		return &cm.channelConfig.DefaultChannels, nil
+		return &cm.appConfig.Servers.Channels.DefaultChannels, nil
 	case "gaming":
-		return &cm.channelConfig.GamingServer, nil
+		return &cm.appConfig.Servers.Channels.GamingServer, nil
 	default:
-		if config, exists := cm.channelConfig.CustomServers[serverType]; exists {
+		if config, exists := cm.appConfig.Servers.Channels.CustomServers[serverType]; exists {
 			return &config, nil
 		}
 		return nil, fmt.Errorf("server type '%s' not found", serverType)
 	}
 }
 
-// SaveConfig saves the current configuration (legacy JSON support)
+// SaveConfig saves the current configuration to YAML
 func (cm *ConfigManager) SaveConfig() error {
-	// Save using legacy system for now
-	legacyViper := viper.New()
-	legacyViper.SetConfigFile(cm.configFile)
-	legacyViper.SetConfigType("json")
-
-	// Convert to map for JSON output
-	configMap := map[string]interface{}{
-		"default_channels": cm.channelConfig.DefaultChannels,
-		"gaming_server":    cm.channelConfig.GamingServer,
-	}
-	if len(cm.channelConfig.CustomServers) > 0 {
-		configMap["custom_servers"] = cm.channelConfig.CustomServers
+	// Save configuration back to YAML file
+	if err := cm.viper.WriteConfig(); err != nil {
+		return fmt.Errorf("error writing YAML config: %w", err)
 	}
 
-	for key, value := range configMap {
-		legacyViper.Set(key, value)
-	}
-
-	if err := legacyViper.WriteConfig(); err != nil {
-		return fmt.Errorf("error writing legacy config: %w", err)
-	}
-
-	logrus.Infof("Saved channel configuration to %s", cm.configFile)
+	logrus.Info("Saved configuration to YAML config file")
 	return nil
 }
 
@@ -402,7 +347,7 @@ func (cm *ConfigManager) ListAvailableServerTypes() []string {
 	types := []string{"default", "gaming"}
 
 	// Add custom server types
-	for serverType := range cm.channelConfig.CustomServers {
+	for serverType := range cm.appConfig.Servers.Channels.CustomServers {
 		types = append(types, serverType)
 	}
 

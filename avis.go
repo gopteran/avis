@@ -8,7 +8,6 @@ import (
 	"syscall"
 
 	bot "github.com/bwmarrin/discordgo"
-	"github.com/joho/godotenv"
 	"github.com/sirupsen/logrus"
 )
 
@@ -49,14 +48,8 @@ func setupLogging(config LoggingConfig) {
 }
 
 func main() {
-	// Load .env file for backward compatibility
-	err := godotenv.Load()
-	if err != nil {
-		log.Println("Warning: .env file not found, using environment variables")
-	}
-
 	// Initialize configuration manager
-	configManager, err := NewConfigManager("channels.json")
+	configManager, err := NewConfigManager()
 	if err != nil {
 		log.Fatal("Error initializing configuration:", err)
 	}
@@ -73,11 +66,7 @@ func main() {
 	// Get token from config (which supports env variables)
 	token := configManager.GetBotToken()
 	if token == "" {
-		// Fallback to old DISCORD_TOKEN for backward compatibility
-		token = os.Getenv("DISCORD_TOKEN")
-		if token == "" {
-			log.Fatal("Bot token not found. Set AVIS_BOT_TOKEN or DISCORD_TOKEN environment variable, or configure bot.token in config.yaml")
-		}
+		log.Fatal("Bot token not found. Set AVIS_BOT_TOKEN environment variable or configure bot.token in config.yaml")
 	}
 
 	// Create session
