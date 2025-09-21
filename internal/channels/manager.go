@@ -1,4 +1,4 @@
-package main
+package channels
 
 import (
 	"fmt"
@@ -7,7 +7,18 @@ import (
 
 	bot "github.com/bwmarrin/discordgo"
 	"github.com/sirupsen/logrus"
+
+	"github.com/gopteran2/avis/internal/messages"
 )
+
+// RegisterCommands registers all channel commands with the message bot
+func RegisterCommands(messageBot *messages.MessageBot) {
+	messageBot.RegisterCommand("channel-create", CreateChannelCommand)
+	messageBot.RegisterCommand("channel-delete", DeleteChannelCommand)
+	messageBot.RegisterCommand("channels", ListChannelsCommand)
+	messageBot.RegisterCommand("channel-info", ChannelInfoCommand)
+	logrus.Info("Registered channel management commands")
+}
 
 // ChannelManager handles Discord channel operations
 type ChannelManager struct {
@@ -121,13 +132,13 @@ func (cm *ChannelManager) GetChannelInfo(channelID string) (*bot.Channel, error)
 // CreateChannelCommand handles the create channel command
 func CreateChannelCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 	if len(args) < 2 {
-		mb := &MessageBot{}
+		mb := &messages.MessageBot{}
 		mb.SendMessage(s, m.ChannelID, "Usage: `!gopteran createchannel <type> <name>`\nTypes: text, voice, category")
 		return
 	}
 
 	cm := NewChannelManager(s)
-	mb := &MessageBot{}
+	mb := &messages.MessageBot{}
 
 	channelType := strings.ToLower(args[0])
 	channelName := strings.Join(args[1:], "-")
@@ -166,13 +177,13 @@ func CreateChannelCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 // DeleteChannelCommand handles the delete channel command
 func DeleteChannelCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 	if len(args) < 1 {
-		mb := &MessageBot{}
+		mb := &messages.MessageBot{}
 		mb.SendMessage(s, m.ChannelID, "Usage: `!gopteran deletechannel <channel-name>`")
 		return
 	}
 
 	cm := NewChannelManager(s)
-	mb := &MessageBot{}
+	mb := &messages.MessageBot{}
 
 	channelName := strings.Join(args, "-")
 
@@ -210,7 +221,7 @@ func DeleteChannelCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 // ListChannelsCommand lists all channels in the guild
 func ListChannelsCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 	cm := NewChannelManager(s)
-	mb := &MessageBot{}
+	mb := &messages.MessageBot{}
 
 	// Get guild ID from the message
 	channel, err := s.State.Channel(m.ChannelID)
@@ -258,7 +269,7 @@ func ListChannelsCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 
 // ChannelInfoCommand shows information about a specific channel
 func ChannelInfoCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
-	mb := &MessageBot{}
+	mb := &messages.MessageBot{}
 	cm := NewChannelManager(s)
 
 	var targetChannel *bot.Channel

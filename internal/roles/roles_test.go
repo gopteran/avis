@@ -1,0 +1,3 @@
+package roles
+
+// ...existing code from roles_test.go...

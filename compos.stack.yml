@@ -29,11 +29,9 @@ services:
     # Configs (non-sensitive configuration files)
     configs:
       - source: config_yaml
-        target: /app/config.yaml
-      - source: channels_json
-        target: /app/channels.json
+        target: /app/configs/config.yaml
       - source: roles_json
-        target: /app/roles.json
+        target: /app/configs/roles.json
 
     # Volumes for persistent data like logs
     volumes:
@@ -100,11 +98,9 @@ secrets:
 # Configs (non-sensitive, version-controlled configs)
 configs:
   config_yaml:
-    file: ./config.yaml
-  channels_json:
-    file: ./channels.json
+    file: ./configs/config.yaml
   roles_json:
-    file: ./roles.json
+    file: ./configs/roles.json
 
 # Overlay network for Swarm service isolation
 networks:

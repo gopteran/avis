@@ -25,9 +25,8 @@ services:
 
     volumes:
       - avis_logs:/app/logs
-      - ./config.yaml:/app/config.yaml:ro
-      - ./channels.json:/app/channels.json:ro
-      - ./roles.json:/app/roles.json:ro
+      - ./configs/config.yaml:/app/configs/config.yaml:ro
+      - ./configs/roles.json:/app/configs/roles.json:ro
 
     labels:
       - "traefik.enable=false"

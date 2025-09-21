@@ -1,0 +1,15 @@
+bot:
+  token: "test_token_for_testing_only"
+  prefix: "!avis"
+  response_delay: 0
+  max_retries: 3
+  debug: false
+
+logging:
+  level: "info"
+  format: "text"
+
+moderation:
+  slow_mode_delay: 5
+  max_warnings: 3
+  auto_role_threshold: 10

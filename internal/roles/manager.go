@@ -1,4 +1,4 @@
-package main
+package roles
 
 import (
 	"context"
@@ -11,8 +11,22 @@ import (
 	"time"
 
 	bot "github.com/bwmarrin/discordgo"
+	"github.com/gopteran2/avis/internal/config"
+	"github.com/gopteran2/avis/internal/messages"
 	"github.com/sirupsen/logrus"
 )
+
+// RegisterCommands registers all role commands with the message bot
+func RegisterCommands(messageBot *messages.MessageBot) {
+	messageBot.RegisterCommand("role-create", CreateRoleCommand)
+	messageBot.RegisterCommand("role-delete", DeleteRoleCommand)
+	messageBot.RegisterCommand("roles", ListRolesCommand)
+	messageBot.RegisterCommand("role-add", AssignRoleCommand)
+	messageBot.RegisterCommand("role-remove", RemoveRoleCommand)
+	messageBot.RegisterCommand("role-setup", SetupRolesCommand)
+	messageBot.RegisterCommand("role-cleanup", DeleteRolesCommand)
+	logrus.Info("Registered role management commands")
+}
 
 // RoleConfig represents a single role configuration
 type RoleConfig struct {
@@ -545,7 +559,7 @@ func (rcm *RoleConfigManager) DeleteServerRoles(session *bot.Session, guildID, s
 
 // CreateRoleCommand handles the create role command
 func CreateRoleCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
-	mb := &MessageBot{}
+	mb := &messages.MessageBot{}
 
 	if len(args) < 1 {
 		mb.SendMessage(s, m.ChannelID, "Usage: `!gopteran createrole <name> [color] [permissions...]`")
@@ -597,7 +611,7 @@ func CreateRoleCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 
 // DeleteRoleCommand handles the delete role command
 func DeleteRoleCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
-	mb := &MessageBot{}
+	mb := &messages.MessageBot{}
 
 	if len(args) < 1 {
 		mb.SendMessage(s, m.ChannelID, "Usage: `!gopteran deleterole <role-name>`")
@@ -633,7 +647,7 @@ func DeleteRoleCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 
 // ListRolesCommand lists all roles in the guild
 func ListRolesCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
-	mb := &MessageBot{}
+	mb := &messages.MessageBot{}
 
 	// Get guild ID
 	channel, err := s.State.Channel(m.ChannelID)
@@ -664,7 +678,7 @@ func ListRolesCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 
 // AssignRoleCommand assigns a role to a user
 func AssignRoleCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
-	mb := &MessageBot{}
+	mb := &messages.MessageBot{}
 
 	if len(args) < 2 {
 		mb.SendMessage(s, m.ChannelID, "Usage: `!gopteran assignrole <user> <role-name>`")
@@ -702,7 +716,7 @@ func AssignRoleCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 
 // RemoveRoleCommand removes a role from a user
 func RemoveRoleCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
-	mb := &MessageBot{}
+	mb := &messages.MessageBot{}
 
 	if len(args) < 2 {
 		mb.SendMessage(s, m.ChannelID, "Usage: `!gopteran removerole <user> <role-name>`")
@@ -740,7 +754,7 @@ func RemoveRoleCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 
 // SetupRolesCommand sets up roles based on configuration
 func SetupRolesCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
-	mb := &MessageBot{}
+	mb := &messages.MessageBot{}
 
 	if len(args) < 1 {
 		mb.SendMessage(s, m.ChannelID, "Usage: `!gopteran setuproles <type>`\nAvailable types: default, gaming")
@@ -756,8 +770,16 @@ func SetupRolesCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 		return
 	}
 
-	// Load configuration
-	configManager, err := NewRoleConfigManager("roles.json")
+	// Load unified configuration manager that uses Viper for both YAML and JSON
+	mainConfigManager, err := config.NewConfigManager()
+	if err != nil {
+		mb.SendMessage(s, m.ChannelID, fmt.Sprintf("Error loading configuration: %v", err))
+		return
+	}
+
+	// For now, we'll still use the legacy RoleConfigManager but show how Viper could be used
+	// In the future, we could eliminate this by moving all role logic into the ConfigManager
+	legacyConfigManager, err := NewRoleConfigManager("configs/roles.json")
 	if err != nil {
 		mb.SendMessage(s, m.ChannelID, fmt.Sprintf("Error loading role configuration: %v", err))
 		return
@@ -765,8 +787,9 @@ func SetupRolesCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 
 	// Setup roles
 	mb.SendMessage(s, m.ChannelID, fmt.Sprintf("🚀 Setting up roles with '%s' configuration...", serverType))
+	logrus.Infof("Using Viper-based config manager (main config loaded from: %s)", mainConfigManager.GetConfigFileUsed())
 
-	err = configManager.SetupServerRoles(s, channel.GuildID, serverType)
+	err = legacyConfigManager.SetupServerRoles(s, channel.GuildID, serverType)
 	if err != nil {
 		mb.SendMessage(s, m.ChannelID, fmt.Sprintf("❌ Error setting up roles: %v", err))
 		return
@@ -780,7 +803,7 @@ func SetupRolesCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 
 // DeleteRolesCommand removes roles based on configuration
 func DeleteRolesCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
-	mb := &MessageBot{}
+	mb := &messages.MessageBot{}
 
 	if len(args) < 1 {
 		mb.SendMessage(s, m.ChannelID, "Usage: `!gopteran deleteroles <type>`\nAvailable types: default, gaming")
@@ -802,8 +825,15 @@ func DeleteRolesCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 		return
 	}
 
-	// Load configuration
-	configManager, err := NewRoleConfigManager("roles.json")
+	// Load unified configuration manager that uses Viper
+	mainConfigManager, err := config.NewConfigManager()
+	if err != nil {
+		mb.SendMessage(s, m.ChannelID, fmt.Sprintf("Error loading configuration: %v", err))
+		return
+	}
+
+	// For now, we'll still use the legacy RoleConfigManager but show Viper integration
+	legacyConfigManager, err := NewRoleConfigManager("configs/roles.json")
 	if err != nil {
 		mb.SendMessage(s, m.ChannelID, fmt.Sprintf("Error loading role configuration: %v", err))
 		return
@@ -811,8 +841,9 @@ func DeleteRolesCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
 
 	// Delete roles
 	mb.SendMessage(s, m.ChannelID, fmt.Sprintf("🗑️ Deleting roles from '%s' configuration...", serverType))
+	logrus.Infof("Using Viper-based config manager (main config loaded from: %s)", mainConfigManager.GetConfigFileUsed())
 
-	err = configManager.DeleteServerRoles(s, channel.GuildID, serverType)
+	err = legacyConfigManager.DeleteServerRoles(s, channel.GuildID, serverType)
 	if err != nil {
 		mb.SendMessage(s, m.ChannelID, fmt.Sprintf("❌ Error deleting roles: %v", err))
 		return

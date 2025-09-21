@@ -1,4 +1,4 @@
-package main
+package users
 
 import (
 	"fmt"
@@ -6,7 +6,17 @@ import (
 
 	bot "github.com/bwmarrin/discordgo"
 	"github.com/sirupsen/logrus"
+
+	"github.com/gopteran2/avis/internal/messages"
+	"github.com/gopteran2/avis/internal/roles"
 )
+
+// RegisterCommands registers all user commands with the message bot
+func RegisterCommands(messageBot *messages.MessageBot) {
+	messageBot.RegisterCommand("user-info", UserInfoCommand)
+	messageBot.RegisterCommand("reaction-role-setup", ReactionRoleSetupCommand)
+	logrus.Info("Registered user management commands")
+}
 
 // UserManager handles user-related operations and interactions
 type UserManager struct {
@@ -137,7 +147,7 @@ type UserInfo struct {
 
 // ReactionRoleSetupCommand sets up reaction roles for a message
 func ReactionRoleSetupCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
-	mb := &MessageBot{}
+	mb := &messages.MessageBot{}
 
 	if len(args) < 3 {
 		mb.SendMessage(s, m.ChannelID, "❌ **Usage:** `!reaction-role-setup <message-id> <emoji> <role>`\n"+
@@ -157,7 +167,7 @@ func ReactionRoleSetupCommand(m *bot.MessageCreate, s *bot.Session, args []strin
 	}
 
 	// Find the role
-	roleManager := NewRoleManager(s)
+	roleManager := roles.NewRoleManager(s)
 	role, err := roleManager.FindRoleByName(channel.GuildID, roleName)
 	if err != nil {
 		mb.SendMessage(s, m.ChannelID, fmt.Sprintf("❌ Role '%s' not found.", roleName))
@@ -184,7 +194,7 @@ func ReactionRoleSetupCommand(m *bot.MessageCreate, s *bot.Session, args []strin
 
 // UserInfoCommand shows detailed information about a user
 func UserInfoCommand(m *bot.MessageCreate, s *bot.Session, args []string) {
-	mb := &MessageBot{}
+	mb := &messages.MessageBot{}
 	um := NewUserManager(s)
 
 	// Get guild ID
@@ -287,7 +297,7 @@ func (um *UserManager) WelcomeNewMember(s *bot.Session, member *bot.GuildMemberA
 		return // No suitable channel found
 	}
 
-	mb := &MessageBot{}
+	mb := &messages.MessageBot{}
 	welcomeMessage := fmt.Sprintf("👋 Welcome to **%s**, %s!\n\nFeel free to introduce yourself and explore the server!",
 		guild.Name, member.User.Mention())
 

@@ -8,7 +8,7 @@ RUN go mod download
 
 # Copy source and build
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o avis .
+RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o avis ./cmd/avis
 
 # Runtime stage
 FROM alpine:3.20
@@ -17,8 +17,9 @@ RUN apk --no-cache add ca-certificates && \
 
 WORKDIR /app
 
-# Copy binary
+# Copy binary and configuration files
 COPY --from=builder /app/avis .
+COPY --from=builder /app/configs ./configs
 
 # Create dirs with proper ownership
 RUN mkdir -p /app/logs /app/data && \
