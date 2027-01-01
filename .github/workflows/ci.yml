@@ -34,5 +34,3 @@ jobs:
         run: go install github.com/magefile/mage@v1.17.2
       - name: mage build
         run: mage build
-      - name: mage docker
-        run: mage docker

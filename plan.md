@@ -101,7 +101,7 @@ This plan outlines the specific upgrades needed to transform the Avis Discord Bo
 
 #### 4.2 Secrets Management
 
-- **Files:** `config.go`, `docker-compose.yml`, `Dockerfile`
+- **Files:** `config.go`, `deploy/systemd/avis.service`
 - **Tasks:**
   - [ ] Integrate with secrets management systems (Vault, AWS Secrets Manager)
   - [ ] Implement token rotation without service restart

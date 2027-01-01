@@ -100,7 +100,7 @@ func Load(path string, getenv func(string) string) (*Config, error) {
 	return cfg, nil
 }
 
-// loadToken reads AVIS_BOT_TOKEN_FILE (for Docker secrets) or AVIS_BOT_TOKEN.
+// loadToken reads AVIS_BOT_TOKEN_FILE (a systemd credential) or AVIS_BOT_TOKEN.
 func loadToken(getenv func(string) string) (Secret, error) {
 	direct, path := getenv("AVIS_BOT_TOKEN"), getenv("AVIS_BOT_TOKEN_FILE")
 	switch {

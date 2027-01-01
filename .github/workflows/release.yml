@@ -1,0 +1,67 @@
+name: Release
+
+# The file name is part of what avis-updater verifies: attestations must come
+# from .github/workflows/release.yml of this repository at the release tag.
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write     # create the release
+      id-token: write     # sign the attestations
+      attestations: write
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Tag must be on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - uses: actions/setup-go@v5.5.0
+        with:
+          go-version-file: go.mod
+      - name: Install Mage
+        run: go install github.com/magefile/mage@v1.17.2
+      - name: mage check
+        run: mage check
+      - name: mage release
+        run: mage release
+      - name: mage notes
+        run: mage notes
+
+      - name: Attest avis (amd64)
+        id: attest_amd64
+        uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: dist/release/avis_${{ github.ref_name }}_linux_amd64
+      - name: Attest avis (arm64)
+        id: attest_arm64
+        uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: dist/release/avis_${{ github.ref_name }}_linux_arm64
+      - name: Attest requirements.json
+        id: attest_req
+        uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: dist/release/requirements.json
+      - name: Put the attestations next to the files
+        run: |
+          cp "${{ steps.attest_amd64.outputs.bundle-path }}" "dist/release/avis_${RELEASE_TAG}_linux_amd64.sigstore.json"
+          cp "${{ steps.attest_arm64.outputs.bundle-path }}" "dist/release/avis_${RELEASE_TAG}_linux_arm64.sigstore.json"
+          cp "${{ steps.attest_req.outputs.bundle-path }}" dist/release/requirements.json.sigstore.json
+
+      - name: Publish release
+        run: |
+          gh release create "$RELEASE_TAG" dist/release/* \
+            --verify-tag --title "$RELEASE_TAG" \
+            --notes-file dist/notes.md --generate-notes
