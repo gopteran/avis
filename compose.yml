@@ -1,58 +1,23 @@
-# Avis Discord Bot - Docker Compose Configuration
+# Avis Discord bot - local Docker Compose.
+# Copy .env.example to .env and fill it in first.
 
 services:
   avis:
     build:
       context: .
       dockerfile: Dockerfile
-
-    healthcheck:
-      test: ["CMD-SHELL", "pgrep avis || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-
+    restart: unless-stopped
     environment:
-      - AVIS_BOT_TOKEN=${DISCORD_TOKEN}
-      - AVIS_BOT_PREFIX=${AVIS_BOT_PREFIX:-!avis}
-      - AVIS_BOT_DEBUG=${AVIS_BOT_DEBUG:-false}
-      - AVIS_BOT_RESPONSE_DELAY=${AVIS_BOT_RESPONSE_DELAY:-0}
-      - AVIS_BOT_MAX_RETRIES=${AVIS_BOT_MAX_RETRIES:-3}
-      - AVIS_LOGGING_LEVEL=${AVIS_LOGGING_LEVEL:-info}
-      - AVIS_LOGGING_FORMAT=${AVIS_LOGGING_FORMAT:-json}
-      - AVIS_LOGGING_FILE=${AVIS_LOGGING_FILE:-/app/logs/avis.log}
-
+      - AVIS_BOT_TOKEN=${DISCORD_TOKEN:?set DISCORD_TOKEN in .env}
+      - AVIS_GUILDS=${AVIS_GUILDS:-}
+      - AVIS_LOG_LEVEL=${AVIS_LOG_LEVEL:-info}
+      - AVIS_LOG_FORMAT=${AVIS_LOG_FORMAT:-json}
     volumes:
-      - avis_logs:/app/logs
       - ./configs/config.yaml:/app/configs/config.yaml:ro
-      - ./configs/roles.json:/app/configs/roles.json:ro
-
     labels:
-      - "traefik.enable=false"
       - "com.avis.service=discord-bot"
-      - "com.avis.version=1.0"
-
     logging:
       driver: "json-file"
       options:
         max-size: "10m"
         max-file: "3"
-        labels: "com.avis.service"
-
-    networks:
-      - avis_network
-
-volumes:
-  avis_logs:
-    driver: local
-    driver_opts:
-      type: none
-      o: bind
-      device: ./logs
-
-networks:
-  avis_network:
-    driver: bridge
-    labels:
-      - "com.avis.network=main"

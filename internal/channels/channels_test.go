@@ -1,3 +1,0 @@
-package channels
-
-// ...existing code from channels_test.go...

@@ -1,96 +1,15 @@
-# Avis Discord Bot Configuration
-# This file supports YAML format with environment variable fallbacks for Docker environments
+# Avis configuration.
 #
-# Environment Variables:
-# AVIS_BOT_TOKEN - Discord bot token (required)
-# AVIS_BOT_PREFIX - Bot command prefix (default: !avis)
-# AVIS_BOT_DEBUG - Enable debug mode (default: false)
-# AVIS_LOGGING_LEVEL - Logging level (default: info)
-# AVIS_LOGGING_FORMAT - Log format: text or json (default: text)
-# AVIS_LOGGING_FILE - Log file path (optional)
+# The bot token is never read from this file. Set AVIS_BOT_TOKEN, or point
+# AVIS_BOT_TOKEN_FILE at a file (for example /run/secrets/discord_token).
+#
+# Overrides: AVIS_GUILDS (comma separated), AVIS_LOG_LEVEL, AVIS_LOG_FORMAT.
 
-# Bot Configuration
-bot:
-  # Discord bot token (set via AVIS_BOT_TOKEN environment variable for security)
-  token: "${AVIS_BOT_TOKEN}"
-  
-  # Command prefix
-  prefix: "!avis"
-  
-  # Bot behavior settings
-  response_delay: 0      # Delay in milliseconds before responding
-  max_retries: 3         # Max retries for failed operations
-  debug: false           # Enable debug mode
+# Discord server (guild) IDs avis may act in. Commands from any other server
+# are refused, and slash commands are only registered in these servers.
+guilds: []
+#  - "123456789012345678"
 
-# Logging Configuration
-logging:
-  level: "info"          # debug, info, warn, error
-  format: "text"         # text or json
-  # file: "/var/log/avis.log"  # Optional log file
-
-# Server Configurations
-servers:
-  # Channel configurations
-  channels:
-    default_channels:
-      categories:
-        - name: "Community"
-          channels:
-            - name: "general"
-              type: "text"
-              topic: "General discussion for everyone"
-            - name: "introductions"
-              type: "text"
-              topic: "Introduce yourself to the community"
-            - name: "announcements"
-              type: "text"
-              topic: "Important server announcements"
-        - name: "Voice Channels"
-          channels:
-            - name: "General Voice"
-              type: "voice"
-            - name: "Gaming"
-              type: "voice"
-            - name: "Music"
-              type: "voice"
-        - name: "Development"
-          channels:
-            - name: "coding-help"
-              type: "text"
-              topic: "Get help with your coding projects"
-            - name: "showcase"
-              type: "text"
-              topic: "Show off your latest projects"
-      standalone_channels:
-        - name: "welcome"
-          type: "text"
-          topic: "Welcome to the server!"
-    
-    gaming_server:
-      categories:
-        - name: "General"
-          channels:
-            - name: "general-gaming"
-              type: "text"
-              topic: "General gaming discussion"
-            - name: "lfg"
-              type: "text"
-              topic: "Looking for group - find players here"
-            - name: "tournaments"
-              type: "text"
-              topic: "Tournament announcements and discussion"
-        - name: "Gaming"
-          channels:
-            - name: "Game Room 1"
-              type: "voice"
-            - name: "Game Room 2"
-              type: "voice"
-            - name: "Game Room 3"
-              type: "voice"
-      standalone_channels: []
-    
-    # Custom servers can be added here
-    custom_servers: {}
-  
-  # Role configurations (placeholder - will be loaded from roles handling code)
-  roles: {}
+log:
+  level: info   # debug, info, warn, error
+  format: text  # text or json

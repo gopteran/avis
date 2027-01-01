@@ -1,90 +1,84 @@
 package config
 
-// ...existing code from config_test.go...package config
-
 import (
+	"bytes"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
-func TestConfigManagerLoadsConfigFiles(t *testing.T) {
-	// This test verifies that ConfigManager can load both config.yaml and roles.json using Viper
-	configManager, err := NewConfigManagerForTesting()
+func env(m map[string]string) func(string) string {
+	return func(k string) string { return m[k] }
+}
+
+func write(t *testing.T, dir, name, content string) string {
+	t.Helper()
+	p := filepath.Join(dir, name)
+	if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestLoad(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := write(t, dir, "config.yaml", "guilds: ['111', '222']\nlog:\n  level: debug\n")
+	tokPath := write(t, dir, "token", "file-token\n")
+
+	cfg, err := Load(cfgPath, env(map[string]string{"AVIS_BOT_TOKEN_FILE": tokPath}))
 	if err != nil {
-		t.Fatalf("Failed to create config manager: %v", err)
+		t.Fatal(err)
+	}
+	if cfg.Token.Reveal() != "file-token" || len(cfg.Guilds) != 2 || cfg.Guilds[1] != 222 || cfg.Log.Level != "debug" {
+		t.Fatalf("unexpected config %+v", cfg)
 	}
 
-	// Test that basic config is loaded
-	botPrefix := configManager.GetBotPrefix()
-	if botPrefix == "" {
-		t.Error("Bot prefix should not be empty")
+	// environment overrides the file
+	cfg, err = Load(cfgPath, env(map[string]string{"AVIS_BOT_TOKEN": "t", "AVIS_GUILDS": "5, 6"}))
+	if err != nil || len(cfg.Guilds) != 2 || cfg.Guilds[0] != 5 {
+		t.Fatalf("got %+v, %v", cfg, err)
 	}
 
-	// Test default values are set
-	if botPrefix != "!avis" {
-		t.Errorf("Expected default bot prefix '!avis', got '%s'", botPrefix)
-	}
-
-	// Test that logging config has defaults
-	config := configManager.GetConfig()
-	if config.Logging.Level == "" {
-		t.Error("Logging level should not be empty")
-	}
-
-	if config.Logging.Level != "info" {
-		t.Errorf("Expected default logging level 'info', got '%s'", config.Logging.Level)
+	// a missing file is fine when the environment names the guilds
+	if _, err = Load(filepath.Join(dir, "missing.yaml"), env(map[string]string{"AVIS_BOT_TOKEN": "t", "AVIS_GUILDS": "5"})); err != nil {
+		t.Fatal(err)
 	}
 }
 
-func TestRolesConfigurationViperIntegration(t *testing.T) {
-	configManager, err := NewConfigManagerForTesting()
-	if err != nil {
-		t.Fatalf("Failed to create config manager: %v", err)
-	}
-
-	// Force load roles config manually for testing
-	err = configManager.LoadRolesConfig()
-	if err != nil {
-		// This is expected if no roles.json exists, which is fine for this test
-		t.Logf("Could not load roles config (expected in test environment): %v", err)
-		return
-	}
-
-	// If roles config was loaded successfully, test it
-	rolesConfig := configManager.GetRolesConfig()
-	if rolesConfig == nil {
-		t.Error("Roles configuration should not be nil")
-	}
-
-	// Test that we can get server roles
-	defaultRoles, err := configManager.GetServerRoles("default")
-	if err != nil {
-		t.Errorf("Should be able to get default roles: %v", err)
-	}
-	if defaultRoles == nil {
-		t.Error("Default roles should not be nil")
+func TestLoadErrors(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := write(t, dir, "config.yaml", "guilds: ['1']\n")
+	tokPath := write(t, dir, "token", "x")
+	bad := write(t, dir, "bad.yaml", "guilds: [")
+	for name, tc := range map[string]struct {
+		path string
+		env  map[string]string
+	}{
+		"no token":        {cfgPath, nil},
+		"both tokens":     {cfgPath, map[string]string{"AVIS_BOT_TOKEN": "a", "AVIS_BOT_TOKEN_FILE": tokPath}},
+		"missing file":    {cfgPath, map[string]string{"AVIS_BOT_TOKEN_FILE": filepath.Join(dir, "nope")}},
+		"no guilds":       {filepath.Join(dir, "none.yaml"), map[string]string{"AVIS_BOT_TOKEN": "a"}},
+		"bad guild id":    {cfgPath, map[string]string{"AVIS_BOT_TOKEN": "a", "AVIS_GUILDS": "abc"}},
+		"zero guild id":   {cfgPath, map[string]string{"AVIS_BOT_TOKEN": "a", "AVIS_GUILDS": "0"}},
+		"broken yaml":     {bad, map[string]string{"AVIS_BOT_TOKEN": "a"}},
+		"token path used": {cfgPath, map[string]string{"AVIS_BOT_TOKEN_FILE": dir}},
+	} {
+		if _, err := Load(tc.path, env(tc.env)); err == nil {
+			t.Errorf("%s: want an error", name)
+		}
 	}
 }
 
-func TestViperMultipleConfigSupport(t *testing.T) {
-	// Test that Viper is being used properly for both YAML and JSON configs
-	configManager, err := NewConfigManagerForTesting()
-	if err != nil {
-		t.Fatalf("Failed to create config manager: %v", err)
-	}
-
-	// Verify that the config manager uses Viper internally
-	if configManager.viper == nil {
-		t.Error("ConfigManager should have a Viper instance")
-	}
-
-	// Test that both config types can be accessed
-	appConfig := configManager.GetConfig()
-	if appConfig == nil {
-		t.Error("App config should not be nil")
-	}
-
-	rolesConfig := configManager.GetRolesConfig()
-	if rolesConfig == nil {
-		t.Error("Roles config should not be nil (even if empty)")
+func TestSecretIsNeverPrinted(t *testing.T) {
+	s := Secret("super-secret")
+	var buf bytes.Buffer
+	l := slog.New(slog.NewTextHandler(&buf, nil))
+	l.Info("x", "token", s)
+	out := fmt.Sprintf("%v %+v %s %#v", s, s, s, s) + buf.String()
+	if strings.Contains(out, "super-secret") {
+		t.Fatalf("secret leaked: %s", out)
 	}
 }
