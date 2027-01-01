@@ -1,3 +1,0 @@
-package messages
-
-// ...existing code from messages_test.go...

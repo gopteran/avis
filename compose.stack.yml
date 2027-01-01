@@ -1,0 +1,51 @@
+# Avis Discord bot - Docker Swarm stack.
+#
+# Create the secret once:  docker secret create discord_token -
+# Run exactly ONE replica: every replica would answer every command.
+
+services:
+  avis:
+    image: ghcr.io/gopteran/avis:prod
+    environment:
+      # The token is read from the secret file; the path is not the token.
+      - AVIS_BOT_TOKEN_FILE=/run/secrets/discord_token
+      - AVIS_GUILDS=${AVIS_GUILDS:?set AVIS_GUILDS to the allowed server IDs}
+      - AVIS_LOG_LEVEL=${AVIS_LOG_LEVEL:-info}
+      - AVIS_LOG_FORMAT=${AVIS_LOG_FORMAT:-json}
+    secrets:
+      - discord_token
+    deploy:
+      replicas: 1
+      update_config:
+        parallelism: 1
+        # Stop the old instance before starting the new one, so two never overlap.
+        order: stop-first
+        failure_action: rollback
+      rollback_config:
+        order: stop-first
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+        window: 120s
+      placement:
+        constraints:
+          - node.labels.discord_bot == true
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.2'
+        reservations:
+          memory: 128M
+          cpus: '0.1'
+      labels:
+        - "com.avis.service=discord-bot"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+secrets:
+  discord_token:
+    external: true
