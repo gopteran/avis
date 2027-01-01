@@ -43,18 +43,97 @@ By naming this bot “Avis,” we emphasize its role as the communicative thread
 
 ## Running
 
-Avis uses slash commands, so it needs no privileged intents (no Message Content, no Server Members). Invite it with the `applications.commands` and `bot` scopes.
+Avis runs as a systemd service on Linux (amd64 or arm64), without Docker. It is one static binary; it opens no ports, it only connects out to Discord.
 
-Configuration: `configs/config.yaml` plus environment.
+### Discord permissions and intents
+
+Avis uses slash commands, so it needs **no privileged intents** (no Message Content, no Server Members). It connects with the `GUILDS` intent only, which it needs to receive interactions and keep guild state.
+
+Invite it with the `bot` and `applications.commands` scopes and these permissions:
+
+| Permission | Why |
+| --- | --- |
+| Manage Roles | `/role create`, `delete`, `add`, `remove` |
+| Manage Channels | `/channel create`, `delete` |
+
+That is permission integer `268435472`. Avis can only change roles below its own highest role, so place its role accordingly. It never grants `ADMINISTRATOR`. `avis requirements` prints the exact list the running version needs; a release that needs more than the previous one is never installed automatically (see below).
+
+### Install
+
+You need `systemd` and the files from a [release](https://github.com/gopteran/avis/releases): `avis-updater_<version>_linux_<arch>` plus the unit files in `deploy/systemd/`. The updater installs `avis` itself.
+
+```sh
+# 1. The updater (replace VERSION and ARCH, e.g. v0.1.0 and amd64).
+gh release download VERSION -R gopteran/avis -p 'avis-updater_*_linux_ARCH' -p checksums.txt
+sha256sum --ignore-missing -c checksums.txt
+# The checksum only proves the download is intact. The attestation proves this
+# repository's release workflow built the file; the updater runs as root, so check it.
+gh attestation verify avis-updater_VERSION_linux_ARCH -R gopteran/avis \
+  --signer-workflow gopteran/avis/.github/workflows/release.yml
+sudo install -m 0755 avis-updater_VERSION_linux_ARCH /usr/local/bin/avis-updater
+
+# 2. Units (from the repository, deploy/systemd/).
+sudo install -m 0644 deploy/systemd/avis.service deploy/systemd/avis-updater.service deploy/systemd/avis-updater.timer /etc/systemd/system/
+
+# 3. Configuration and the token. The token file is only readable by root;
+#    systemd hands it to the service as a credential.
+sudo install -d -m 0755 /etc/avis /opt/avis
+sudo install -m 0644 configs/config.yaml /etc/avis/config.yaml   # set guilds: in it
+sudo sh -c 'umask 077; cat > /etc/avis/discord_token'             # paste the token, Ctrl-D
+
+# 4. Install avis (verifies checksum and attestation), then start everything.
+sudo avis-updater -version VERSION
+sudo systemctl daemon-reload
+sudo systemctl enable --now avis.service avis-updater.timer
+```
+
+`journalctl -u avis` shows the bot, `journalctl -u avis-updater` the updater. `avis version` prints the version and commit.
+
+The service runs as a dynamic unprivileged user with its own state directory (`/var/lib/avis`) and the usual systemd sandboxing. The token is passed with `LoadCredential=` and `AVIS_BOT_TOKEN_FILE`; it is not in the unit, the environment, the log or the repository. The service is `Type=notify`: avis reports ready once it is connected to Discord and feeds a 60 second watchdog while the connection is healthy. A lost connection is waited out for five minutes (the client reconnects by itself) before systemd restarts avis, and a crash restarts it after 15 seconds, at most 5 times in 10 minutes. Stopping avis closes the Discord connection first.
+
+### Updates
+
+`avis` cannot replace its own file. The separate `avis-updater` does it, started every hour by `avis-updater.timer`. It only looks at published releases of this repository and for each one it:
+
+1. downloads the files and checks the SHA-256 against `checksums.txt`;
+2. checks the GitHub build attestation: the file must have been built by `.github/workflows/release.yml` of `gopteran/avis` at that release tag;
+3. keeps the old version, switches `/opt/avis/current` to the new one, restarts the service and waits until it is ready and stays up;
+4. otherwise switches back to the previous version, restarts, and never tries the failed version again.
+
+Restarting stops the old process before the new one starts, so two never run with the same token. Every update and rollback is logged in the journal.
+
+Patch and minor versions are installed automatically once they are old enough. A **new major version**, or a release that needs **more Discord permissions or an extra intent** than the installed one, is left alone: the updater logs `update is waiting for approval` and the release notes start with **Needs manual approval**. Change the bot's permissions in Discord first, then install it yourself:
+
+```sh
+sudo avis-updater -version v0.2.0
+```
+
+Settings go in `/etc/avis/updater.env` (see `deploy/updater.env.example`), no restart needed:
 
 | Variable | Meaning |
 | --- | --- |
-| `AVIS_BOT_TOKEN` or `AVIS_BOT_TOKEN_FILE` | Bot token, or a file holding it (Docker secret). Never in the YAML file. |
+| `AVIS_UPDATE_ENABLED` | `false` turns automatic updates off (default `true`). |
+| `AVIS_UPDATE_VERSION` | Stay on exactly this version, e.g. `v0.1.0`. |
+| `AVIS_UPDATE_MIN_AGE` | Wait this long after a release (default `24h`). |
+
+Going back by hand: `sudo avis-updater -version v0.1.0` installs that release (checked like any other) and restarts. To stop it moving forward again, also set `AVIS_UPDATE_VERSION` or turn updates off. Without the updater you can also point `/opt/avis/current` at another directory in `/opt/avis/versions/` and run `systemctl restart avis`. The updater itself is not updated automatically; install a new `avis-updater` the same way as in step 1.
+
+### Running it yourself
+
+Not using the updater: `mage build`, put the binary anywhere and run `avis`; you only need the unit and the credential. Configuration is `configs/config.yaml` plus environment.
+
+| Variable | Meaning |
+| --- | --- |
+| `AVIS_BOT_TOKEN` or `AVIS_BOT_TOKEN_FILE` | Bot token, or a file holding it. Never in the YAML file. |
 | `AVIS_GUILDS` | Comma separated server IDs avis may act in (or `guilds:` in the YAML). Other servers are refused. |
 | `AVIS_CONFIG` | Path of the config file, default `configs/config.yaml`. |
 | `AVIS_LOG_LEVEL`, `AVIS_LOG_FORMAT` | `debug`/`info`/`warn`/`error`, `text`/`json`. |
 
 Run one instance only; two would both answer every command.
+
+### Releasing
+
+Tag a commit on `main` with `vMAJOR.MINOR.PATCH` (below 1.0 for now, starting at `v0.1.0`). `.github/workflows/release.yml` runs `mage check`, builds both programs for linux amd64 and arm64 with `CGO_ENABLED=0`, and publishes the release with `checksums.txt`, `requirements.json` and a GitHub attestation for each `avis` file and for `requirements.json`.
 
 ## Commands and permissions
 
@@ -69,4 +148,4 @@ Every command is logged with who did what and the outcome.
 
 ## Development
 
-All tasks go through [mage](https://magefile.org): `mage setup`, `mage check` (what CI runs), `mage test`, `mage lint`, `mage fmt`, `mage build`, `mage docker`.
+All tasks go through [mage](https://magefile.org): `mage setup`, `mage check` (what CI runs), `mage test`, `mage lint`, `mage fmt`, `mage build`, `mage release` (needs `RELEASE_TAG`).

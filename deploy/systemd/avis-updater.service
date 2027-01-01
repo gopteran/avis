@@ -1,0 +1,31 @@
+[Unit]
+Description=Check for and install a new avis release
+Documentation=https://github.com/gopteran/avis
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Settings: see /etc/avis/updater.env (optional).
+EnvironmentFile=-/etc/avis/updater.env
+ExecStart=/usr/local/bin/avis-updater
+# Generous: a restart waits for avis to report ready, and a rollback can follow.
+TimeoutStartSec=20min
+StateDirectory=avis-updater
+CacheDirectory=avis-updater
+
+# Runs as root because it restarts the service; it may only write its own
+# directories and the install directory.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/avis
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
