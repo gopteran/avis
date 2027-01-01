@@ -31,3 +31,5 @@ go.work.sum
 .direnv/# Editor/IDE
 # .idea/
 # .vscode/
+# build output
+dist/
