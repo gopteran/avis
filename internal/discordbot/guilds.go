@@ -92,7 +92,16 @@ func kindOf(t discord.ChannelType) admin.ChannelKind {
 }
 
 func toChannel(c discord.GuildChannel) admin.Channel {
-	return admin.Channel{ID: uint64(c.ID()), GuildID: uint64(c.GuildID()), Name: c.Name(), Kind: kindOf(c.Type())}
+	var ows []authz.Overwrite
+	for _, o := range c.PermissionOverwrites() {
+		switch o := o.(type) {
+		case discord.RolePermissionOverwrite:
+			ows = append(ows, authz.Overwrite{ID: uint64(o.RoleID), Allow: authz.Perm(o.Allow), Deny: authz.Perm(o.Deny)})
+		case discord.MemberPermissionOverwrite:
+			ows = append(ows, authz.Overwrite{ID: uint64(o.UserID), Member: true, Allow: authz.Perm(o.Allow), Deny: authz.Perm(o.Deny)})
+		}
+	}
+	return admin.Channel{ID: uint64(c.ID()), GuildID: uint64(c.GuildID()), Name: c.Name(), Kind: kindOf(c.Type()), Overwrites: ows}
 }
 
 // Channels lists the channels of a guild.

@@ -35,8 +35,9 @@ type Guild struct {
 	Roles   []Role
 }
 
-// Actor is the user who issued the command. Perms are the permissions Discord
-// computed for them in the channel the command was used in.
+// Actor is the user who issued the command. Perms are the server-wide
+// permissions from BasePerms. Never fill it from the interaction: Discord
+// computes those for the channel of the command, including overwrites.
 type Actor struct {
 	ID      uint64
 	Perms   Perm
@@ -178,6 +179,83 @@ func checkTarget(g Guild, a Actor, targetID uint64, targetRoleIDs []uint64) erro
 	}
 	if g.TopPosition(targetRoleIDs) >= g.TopPosition(a.RoleIDs) {
 		return deny("that member's highest role is not below yours")
+	}
+	return nil
+}
+
+// Overwrite is a channel permission overwrite for a role or a member.
+type Overwrite struct {
+	ID     uint64
+	Member bool // false: ID is a role
+	Allow  Perm
+	Deny   Perm
+}
+
+// BasePerms computes the server-wide permissions of a member: @everyone plus
+// the member's roles, without any channel overwrites. The owner and
+// administrators hold everything.
+func BasePerms(g Guild, userID uint64, roleIDs []uint64) Perm {
+	if g.isOwner(userID) {
+		return ^Perm(0)
+	}
+	var p Perm
+	if r, ok := g.role(g.ID); ok {
+		p = r.Perms
+	}
+	for _, id := range roleIDs {
+		if id == g.ID {
+			continue
+		}
+		if r, ok := g.role(id); ok {
+			p |= r.Perms
+		}
+	}
+	if p.Has(Administrator) {
+		return ^Perm(0)
+	}
+	return p
+}
+
+// ChannelPerms applies a channel's overwrites to BasePerms, in the order
+// Discord uses: @everyone, then roles, then the member.
+func ChannelPerms(g Guild, a Actor, ows []Overwrite) Perm {
+	base := BasePerms(g, a.ID, a.RoleIDs)
+	if base == ^Perm(0) {
+		return base
+	}
+	p := base
+	for _, o := range ows {
+		if !o.Member && o.ID == g.ID {
+			p = p&^o.Deny | o.Allow
+		}
+	}
+	var allow, deny Perm
+	for _, o := range ows {
+		if o.Member || o.ID == g.ID {
+			continue
+		}
+		for _, id := range a.RoleIDs {
+			if id == o.ID {
+				allow |= o.Allow
+				deny |= o.Deny
+			}
+		}
+	}
+	p = p&^deny | allow
+	for _, o := range ows {
+		if o.Member && o.ID == a.ID {
+			p = p&^o.Deny | o.Allow
+		}
+	}
+	return p
+}
+
+// CanManageChannel checks that the actor may see and manage a channel: both
+// ViewChannel and ManageChannels must hold once its overwrites are applied.
+func CanManageChannel(g Guild, a Actor, ows []Overwrite) error {
+	p := ChannelPerms(g, a, ows)
+	if !p.Has(ViewChannel) || !p.Has(ManageChannels) {
+		return deny("you cannot see or manage that channel")
 	}
 	return nil
 }

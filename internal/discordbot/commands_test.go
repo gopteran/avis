@@ -2,7 +2,9 @@ package discordbot
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/disgoorg/disgo/discord"
 )
@@ -26,5 +28,17 @@ func TestCommandsAreGuildOnlyAndGated(t *testing.T) {
 		if _, err := json.Marshal(sc); err != nil {
 			t.Errorf("%s: %v", sc.Name, err)
 		}
+	}
+}
+
+func TestTruncateKeepsUTF8(t *testing.T) {
+	s := strings.Repeat("é", 20) // two bytes each
+	for n := 1; n < 40; n++ {
+		if out := truncate(s, n); !utf8.ValidString(out) {
+			t.Fatalf("n=%d gives invalid UTF-8: %q", n, out)
+		}
+	}
+	if truncate("short", 10) != "short" {
+		t.Error("short strings must be unchanged")
 	}
 }

@@ -24,6 +24,7 @@ type fake struct {
 	guild    authz.Guild
 	members  map[uint64][]uint64
 	channels map[uint64]Channel
+	listed   []Channel
 	calls    []string
 	failOn   string
 }
@@ -48,7 +49,9 @@ func (f *fake) AddRole(context.Context, uint64, uint64, uint64) error { return f
 func (f *fake) RemoveRole(context.Context, uint64, uint64, uint64) error {
 	return f.rec("removeRole")
 }
-func (f *fake) Channels(context.Context, uint64) ([]Channel, error) { return nil, f.rec("channels") }
+func (f *fake) Channels(context.Context, uint64) ([]Channel, error) {
+	return f.listed, f.rec("channels")
+}
 func (f *fake) Channel(_ context.Context, id uint64) (Channel, error) {
 	c, ok := f.channels[id]
 	if !ok {
@@ -75,7 +78,7 @@ func newFake() *fake {
 	return &fake{
 		guild: authz.Guild{ID: gid, OwnerID: ownerID, Roles: []authz.Role{
 			{ID: gid, Name: "@everyone"},
-			{ID: 10, Name: "mod", Position: 5, Perms: authz.ManageRoles | authz.ManageChannels},
+			{ID: 10, Name: "mod", Position: 5, Perms: authz.ManageRoles | authz.ManageChannels | authz.ViewChannel | 1<<11},
 			{ID: 11, Name: "low", Position: 1},
 			{ID: 12, Name: "admin", Position: 9, Perms: authz.Administrator},
 		}},
@@ -268,5 +271,60 @@ func TestParseColor(t *testing.T) {
 		if _, err := ParseColor(in); err == nil {
 			t.Errorf("%q accepted", in)
 		}
+	}
+}
+
+// A user without server-wide permissions who was handed Manage Channels and
+// Manage Roles through a channel overwrite: Discord reports those in
+// Actor.Perms for that channel, but the service must ignore them.
+func TestChannelOverwritePermsAreIgnored(t *testing.T) {
+	ctx := context.Background()
+	f := newFake()
+	s := newSvc(f)
+	r := Request{GuildID: gid, ChannelID: 40, Actor: authz.Actor{ID: userID,
+		Perms: authz.ManageChannels | authz.ManageRoles | authz.ViewChannel}}
+	_, err := s.CreateChannel(ctx, r, KindText, "x")
+	denied(t, f, err)
+	_, err = s.DeleteChannel(ctx, r, 50)
+	denied(t, f, err)
+	_, err = s.ListChannels(ctx, r)
+	denied(t, f, err)
+	_, err = s.CreateRole(ctx, r, "x", "", "")
+	denied(t, f, err)
+	_, err = s.ListRoles(ctx, r)
+	denied(t, f, err)
+}
+
+func TestPrivateChannels(t *testing.T) {
+	ctx := context.Background()
+	f := newFake()
+	// 52 hides itself from @everyone; the mod role (10) is not let back in.
+	f.channels[52] = Channel{ID: 52, GuildID: gid, Name: "secret-room", Overwrites: []authz.Overwrite{
+		{ID: gid, Deny: authz.ViewChannel},
+	}}
+	// 53 hides itself from the mod role only.
+	f.channels[53] = Channel{ID: 53, GuildID: gid, Name: "hidden-from-mod", Overwrites: []authz.Overwrite{
+		{ID: 10, Deny: authz.ViewChannel},
+	}}
+	s := newSvc(f)
+	_, err := s.DeleteChannel(ctx, modReq(), 52)
+	denied(t, f, err)
+	_, err = s.DeleteChannel(ctx, modReq(), 53)
+	denied(t, f, err)
+
+	// Listing leaves hidden channels out.
+	f.listed = []Channel{f.channels[50], f.channels[52], f.channels[53]}
+	out, err := s.ListChannels(ctx, modReq())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out, "secret-room") || strings.Contains(out, "hidden-from-mod") || !strings.Contains(out, "50") {
+		t.Fatalf("list leaked or lost channels:\n%s", out)
+	}
+
+	// The owner is never locked out.
+	o := Request{GuildID: gid, ChannelID: 40, Actor: authz.Actor{ID: ownerID}}
+	if _, err = s.DeleteChannel(ctx, o, 52); err != nil {
+		t.Fatal(err)
 	}
 }

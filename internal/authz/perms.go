@@ -19,6 +19,7 @@ const (
 	BanMembers          Perm = 1 << 2
 	Administrator       Perm = 1 << 3
 	ManageChannels      Perm = 1 << 4
+	ViewChannel         Perm = 1 << 10
 	ManageGuild         Perm = 1 << 5
 	ManageRoles         Perm = 1 << 28
 )

@@ -2,6 +2,7 @@ package discordbot
 
 import (
 	"log/slog"
+	"unicode/utf8"
 
 	"github.com/disgoorg/disgo/discord"
 	"github.com/disgoorg/disgo/handler"
@@ -82,7 +83,7 @@ func Router(svc *admin.Service, log *slog.Logger) *handler.Mux {
 				msg = admin.Message(err)
 			}
 			if len(msg) > maxReply {
-				msg = msg[:maxReply] + "…"
+				msg = truncate(msg, maxReply)
 			}
 			if msg == "" {
 				msg = "Nothing to show."
@@ -133,6 +134,19 @@ func requestFrom(e *handler.CommandEvent) (admin.Request, bool) {
 	return admin.Request{
 		GuildID:   uint64(*gid),
 		ChannelID: uint64(e.Channel().ID()),
-		Actor:     authz.Actor{ID: uint64(m.User.ID), Perms: authz.Perm(m.Permissions), RoleIDs: roles},
+		// Perms stay empty: the service computes server-wide permissions.
+		// m.Permissions includes channel overwrites and must not be used.
+		Actor: authz.Actor{ID: uint64(m.User.ID), RoleIDs: roles},
 	}, true
+}
+
+// truncate cuts msg to at most n bytes without splitting a UTF-8 character.
+func truncate(msg string, n int) string {
+	if len(msg) <= n {
+		return msg
+	}
+	for n > 0 && !utf8.RuneStart(msg[n]) {
+		n--
+	}
+	return msg[:n] + "…"
 }

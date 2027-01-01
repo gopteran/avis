@@ -152,3 +152,44 @@ func TestCanTakeRole(t *testing.T) {
 	wantDenied(t, CanTakeRole(g, m, roleLow, bigBoss, []uint64{roleAdmin}))
 	wantDenied(t, CanTakeRole(g, m, roleManaged, victim, nil))
 }
+
+func TestBasePermsIgnoresChannelOverwrites(t *testing.T) {
+	g := testGuild()
+	if p := BasePerms(g, plain, []uint64{rolePlain}); p != 0 {
+		t.Fatalf("plain member has %v", p)
+	}
+	if p := BasePerms(g, mod, []uint64{roleMod}); p != ManageRoles {
+		t.Fatalf("mod has %v", p)
+	}
+	if p := BasePerms(g, admin, []uint64{roleAdmin}); p != ^Perm(0) {
+		t.Fatalf("admin has %v", p)
+	}
+	if p := BasePerms(g, owner, nil); p != ^Perm(0) {
+		t.Fatalf("owner has %v", p)
+	}
+}
+
+func TestChannelPerms(t *testing.T) {
+	g := testGuild()
+	a := actor(mod, 0, roleMod)
+	// @everyone deny, role allow, member deny: applied in that order.
+	ows := []Overwrite{
+		{ID: guildID, Deny: ViewChannel},
+		{ID: roleMod, Allow: ViewChannel},
+		{ID: mod, Member: true, Deny: ViewChannel},
+	}
+	if ChannelPerms(g, a, ows[:2]).Has(ViewChannel) == false {
+		t.Error("role allow should beat @everyone deny")
+	}
+	if ChannelPerms(g, a, ows).Has(ViewChannel) {
+		t.Error("member deny should win")
+	}
+	wantDenied(t, CanManageChannel(g, a, nil)) // mod has no ManageChannels
+	wantOK(t, CanManageChannel(g, actor(admin, 0, roleAdmin), []Overwrite{{ID: guildID, Deny: ViewChannel}}))
+	// Manage Channels that exists only through an overwrite is not enough
+	// without ViewChannel, and the other way round.
+	onlyManage := []Overwrite{{ID: guildID, Deny: ViewChannel}, {ID: roleMod, Allow: ManageChannels}}
+	wantDenied(t, CanManageChannel(g, a, onlyManage))
+	both := []Overwrite{{ID: roleMod, Allow: ManageChannels | ViewChannel}}
+	wantOK(t, CanManageChannel(g, a, both))
+}

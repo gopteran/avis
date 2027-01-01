@@ -30,6 +30,8 @@ type Channel struct {
 	GuildID uint64
 	Name    string
 	Kind    ChannelKind
+	// Overwrites are the channel's permission overwrites.
+	Overwrites []authz.Overwrite
 }
 
 // Guilds is everything the service needs from Discord.
@@ -107,7 +109,9 @@ func (s *Service) audit(req Request, action string, attrs []any, err error) {
 }
 
 // begin checks the guild is allowed and loads it.
-func (s *Service) begin(ctx context.Context, req Request) (authz.Guild, error) {
+// It also sets the actor's server-wide permissions from the guild's roles, so
+// whatever the caller put in Actor.Perms is ignored.
+func (s *Service) begin(ctx context.Context, req *Request) (authz.Guild, error) {
 	if req.GuildID == 0 || !s.allowed[req.GuildID] {
 		return authz.Guild{}, &authz.DeniedError{Reason: "this server is not configured for avis"}
 	}
@@ -115,6 +119,7 @@ func (s *Service) begin(ctx context.Context, req Request) (authz.Guild, error) {
 	if err != nil {
 		return authz.Guild{}, fmt.Errorf("load guild: %w", err)
 	}
+	req.Actor.Perms = authz.BasePerms(g, req.Actor.ID, req.Actor.RoleIDs)
 	return g, nil
 }
 
@@ -165,7 +170,7 @@ func (s *Service) CreateRole(ctx context.Context, req Request, name, perms, colo
 	attrs := []any{slog.String("name", name), slog.String("permissions", perms)}
 	defer func() { s.audit(req, "role.create", attrs, err) }()
 
-	g, err := s.begin(ctx, req)
+	g, err := s.begin(ctx, &req)
 	if err != nil {
 		return "", err
 	}
@@ -200,7 +205,7 @@ func (s *Service) DeleteRole(ctx context.Context, req Request, roleID uint64) (m
 	attrs := []any{slog.Uint64("role", roleID)}
 	defer func() { s.audit(req, "role.delete", attrs, err) }()
 
-	g, err := s.begin(ctx, req)
+	g, err := s.begin(ctx, &req)
 	if err != nil {
 		return "", err
 	}
@@ -222,7 +227,7 @@ func (s *Service) GiveRole(ctx context.Context, req Request, roleID, userID uint
 	attrs := []any{slog.Uint64("role", roleID), slog.Uint64("target", userID)}
 	defer func() { s.audit(req, action, attrs, err) }()
 
-	g, err := s.begin(ctx, req)
+	g, err := s.begin(ctx, &req)
 	if err != nil {
 		return "", err
 	}
@@ -256,7 +261,7 @@ func (s *Service) GiveRole(ctx context.Context, req Request, roleID, userID uint
 // ListRoles lists roles; it needs Manage Roles because it shows the hierarchy.
 func (s *Service) ListRoles(ctx context.Context, req Request) (msg string, err error) {
 	defer func() { s.audit(req, "role.list", nil, err) }()
-	g, err := s.begin(ctx, req)
+	g, err := s.begin(ctx, &req)
 	if err != nil {
 		return "", err
 	}
@@ -279,7 +284,7 @@ func (s *Service) CreateChannel(ctx context.Context, req Request, kind ChannelKi
 	attrs := []any{slog.String("kind", string(kind)), slog.String("name", name)}
 	defer func() { s.audit(req, "channel.create", attrs, err) }()
 
-	g, err := s.begin(ctx, req)
+	g, err := s.begin(ctx, &req)
 	if err != nil {
 		return "", err
 	}
@@ -308,7 +313,7 @@ func (s *Service) DeleteChannel(ctx context.Context, req Request, channelID uint
 	attrs := []any{slog.Uint64("channel", channelID)}
 	defer func() { s.audit(req, "channel.delete", attrs, err) }()
 
-	g, err := s.begin(ctx, req)
+	g, err := s.begin(ctx, &req)
 	if err != nil {
 		return "", err
 	}
@@ -325,6 +330,9 @@ func (s *Service) DeleteChannel(ctx context.Context, req Request, channelID uint
 	if ch.GuildID != req.GuildID {
 		return "", &authz.DeniedError{Reason: "that channel is not in this server"}
 	}
+	if err = authz.CanManageChannel(g, req.Actor, ch.Overwrites); err != nil {
+		return "", err
+	}
 	if err = s.guilds.DeleteChannel(ctx, channelID); err != nil {
 		return "", fmt.Errorf("delete channel: %w", err)
 	}
@@ -334,7 +342,7 @@ func (s *Service) DeleteChannel(ctx context.Context, req Request, channelID uint
 // ListChannels lists the channels of the guild.
 func (s *Service) ListChannels(ctx context.Context, req Request) (msg string, err error) {
 	defer func() { s.audit(req, "channel.list", nil, err) }()
-	g, err := s.begin(ctx, req)
+	g, err := s.begin(ctx, &req)
 	if err != nil {
 		return "", err
 	}
@@ -347,6 +355,9 @@ func (s *Service) ListChannels(ctx context.Context, req Request) (msg string, er
 	}
 	var b strings.Builder
 	for _, c := range chs {
+		if !authz.ChannelPerms(g, req.Actor, c.Overwrites).Has(authz.ViewChannel) {
+			continue // do not leak channels the actor cannot see
+		}
 		fmt.Fprintf(&b, "%d  %s (%s)\n", c.ID, c.Name, c.Kind)
 	}
 	return b.String(), nil
