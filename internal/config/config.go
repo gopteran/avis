@@ -148,6 +148,8 @@ func NewConfigManagerForTesting() (*ConfigManager, error) {
 	// Look for config file in multiple locations
 	cm.viper.AddConfigPath(".")
 	cm.viper.AddConfigPath("./configs")
+	// Tests run from the package directory, so also look in the repo's configs dir
+	cm.viper.AddConfigPath("../../configs")
 	cm.viper.AddConfigPath("/etc/avis/")
 	cm.viper.AddConfigPath("$HOME/.avis")
 
