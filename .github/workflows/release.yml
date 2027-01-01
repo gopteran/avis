@@ -49,6 +49,14 @@ jobs:
         uses: actions/attest-build-provenance@v4.2.2
         with:
           subject-path: dist/release/avis_${{ github.ref_name }}_linux_arm64
+      - name: Attest avis-updater (amd64)
+        uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: dist/release/avis-updater_${{ github.ref_name }}_linux_amd64
+      - name: Attest avis-updater (arm64)
+        uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: dist/release/avis-updater_${{ github.ref_name }}_linux_arm64
       - name: Attest requirements.json
         id: attest_req
         uses: actions/attest-build-provenance@v4.2.2

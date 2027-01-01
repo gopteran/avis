@@ -66,6 +66,10 @@ You need `systemd` and the files from a [release](https://github.com/gopteran/av
 # 1. The updater (replace VERSION and ARCH, e.g. v0.1.0 and amd64).
 gh release download VERSION -R gopteran/avis -p 'avis-updater_*_linux_ARCH' -p checksums.txt
 sha256sum --ignore-missing -c checksums.txt
+# The checksum only proves the download is intact. The attestation proves this
+# repository's release workflow built the file; the updater runs as root, so check it.
+gh attestation verify avis-updater_VERSION_linux_ARCH -R gopteran/avis \
+  --signer-workflow gopteran/avis/.github/workflows/release.yml
 sudo install -m 0755 avis-updater_VERSION_linux_ARCH /usr/local/bin/avis-updater
 
 # 2. Units (from the repository, deploy/systemd/).
