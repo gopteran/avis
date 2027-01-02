@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/gopteran/avis/internal/authz"
+	"github.com/gopteran/avis/internal/store"
 )
 
 // ChannelKind is the kind of channel /channel create can make.
@@ -53,7 +55,17 @@ type Service struct {
 	guilds  Guilds
 	allowed map[uint64]bool
 	log     *slog.Logger
+	gate    func(context.Context) error
+	record  func(context.Context, store.Entry) error
 }
+
+// SetGate makes every command ask gate first. When it returns an error the
+// command stops before anything changes; the error is shown to the user.
+func (s *Service) SetGate(gate func(context.Context) error) { s.gate = gate }
+
+// SetRecorder makes every finished command (done, denied or failed) also end
+// up in the change log.
+func (s *Service) SetRecorder(record func(context.Context, store.Entry) error) { s.record = record }
 
 // New returns a Service that only acts in the given guilds.
 func New(g Guilds, allowedGuilds []uint64, log *slog.Logger) *Service {
@@ -98,6 +110,7 @@ func (s *Service) audit(req Request, action string, attrs []any, err error) {
 		slog.String("action", action),
 	}
 	base = append(base, attrs...)
+	s.recordEntry(req, action, attrs, err)
 	switch {
 	case err == nil:
 		s.log.Info("audit", append(base, slog.String("outcome", "ok"))...)
@@ -108,12 +121,50 @@ func (s *Service) audit(req Request, action string, attrs []any, err error) {
 	}
 }
 
+// recordEntry writes the command to the change log. A failure is logged and
+// never changes the outcome of the command, which has already happened.
+func (s *Service) recordEntry(req Request, action string, attrs []any, err error) {
+	if s.record == nil {
+		return
+	}
+	outcome := "ok"
+	switch {
+	case errors.Is(err, authz.ErrDenied):
+		outcome = "denied"
+	case err != nil:
+		outcome = "error"
+	}
+	e := store.Entry{GuildID: req.GuildID, ActorID: req.Actor.ID, Action: action, Reason: outcome}
+	var detail []string
+	for _, a := range attrs {
+		if at, ok := a.(slog.Attr); ok {
+			switch at.Key {
+			case "role", "channel":
+				e.TargetKind, e.TargetID = at.Key, at.Value.Uint64()
+			default:
+				detail = append(detail, at.Key+"="+at.Value.String())
+			}
+		}
+	}
+	e.Detail = strings.Join(detail, " ")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if rerr := s.record(ctx, e); rerr != nil {
+		s.log.Error("write change log", "err", rerr)
+	}
+}
+
 // begin checks the guild is allowed and loads it.
 // It also sets the actor's server-wide permissions from the guild's roles, so
 // whatever the caller put in Actor.Perms is ignored.
 func (s *Service) begin(ctx context.Context, req *Request) (authz.Guild, error) {
 	if req.GuildID == 0 || !s.allowed[req.GuildID] {
 		return authz.Guild{}, &authz.DeniedError{Reason: "this server is not configured for avis"}
+	}
+	if s.gate != nil {
+		if err := s.gate(ctx); err != nil {
+			return authz.Guild{}, err
+		}
 	}
 	g, err := s.guilds.Guild(ctx, req.GuildID)
 	if err != nil {

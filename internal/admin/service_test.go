@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/gopteran/avis/internal/authz"
+	"github.com/gopteran/avis/internal/store"
 )
 
 const (
@@ -326,5 +327,39 @@ func TestPrivateChannels(t *testing.T) {
 	o := Request{GuildID: gid, ChannelID: 40, Actor: authz.Actor{ID: ownerID}}
 	if _, err = s.DeleteChannel(ctx, o, 52); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestGateStopsCommandsBeforeDiscord(t *testing.T) {
+	f := newFake()
+	s := newSvc(f)
+	s.SetGate(func(context.Context) error { return &UserError{Msg: "not approved"} })
+	_, err := s.CreateRole(context.Background(), modReq(), "x", "", "")
+	if err == nil || Message(err) != "not approved" {
+		t.Fatalf("err = %v", err)
+	}
+	if len(f.calls) != 0 {
+		t.Fatalf("gate did not stop before Discord: %v", f.calls)
+	}
+}
+
+func TestCommandsEndUpInChangeLog(t *testing.T) {
+	f := newFake()
+	s := newSvc(f)
+	var got []store.Entry
+	s.SetRecorder(func(_ context.Context, e store.Entry) error { got = append(got, e); return nil })
+	ctx := context.Background()
+	if _, err := s.CreateRole(ctx, modReq(), "helper", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = s.DeleteRole(ctx, userReq(), 11) // denied
+	if len(got) != 2 {
+		t.Fatalf("entries = %+v", got)
+	}
+	if got[0].Action != "role.create" || got[0].ActorID != modID || got[0].TargetID != 99 || got[0].Reason != "ok" {
+		t.Fatalf("create entry = %+v", got[0])
+	}
+	if got[1].Action != "role.delete" || got[1].Reason != "denied" {
+		t.Fatalf("denied entry = %+v", got[1])
 	}
 }

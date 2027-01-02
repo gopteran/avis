@@ -3,7 +3,7 @@
 # The bot token is never read from this file. Set AVIS_BOT_TOKEN, or point
 # AVIS_BOT_TOKEN_FILE at a file (for example /run/secrets/discord_token).
 #
-# Overrides: AVIS_GUILDS (comma separated), AVIS_LOG_LEVEL, AVIS_LOG_FORMAT.
+# Overrides: AVIS_DATA_DIR, AVIS_GUILDS (comma separated), AVIS_LOG_LEVEL, AVIS_LOG_FORMAT.
 
 # Discord server (guild) IDs avis may act in. Commands from any other server
 # are refused, and slash commands are only registered in these servers.
@@ -13,3 +13,14 @@ guilds: []
 log:
   level: info   # debug, info, warn, error
   format: text  # text or json
+
+# Directory for the SQLite database. Default: $STATE_DIRECTORY (systemd), else ./data.
+# data_dir: /var/lib/avis
+
+# Daily backups of the database, made with SQLite's own backup function.
+backup:
+  # dir: /var/backups/avis   # default: <data_dir>/backups
+  keep: 7                     # number of backup files kept
+
+# How long change log entries are kept, in days. 0 keeps everything.
+log_retention_days: 90

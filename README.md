@@ -133,7 +133,17 @@ Run one instance only; two would both answer every command.
 
 ### Releasing
 
-Tag a commit on `main` with `vMAJOR.MINOR.PATCH` (below 1.0 for now, starting at `v0.1.0`). `.github/workflows/release.yml` runs `mage check`, builds both programs for linux amd64 and arm64 with `CGO_ENABLED=0`, and publishes the release with `checksums.txt`, `requirements.json` and a GitHub attestation for each `avis` file and for `requirements.json`.
+Tag a commit on `main` with `vMAJOR.MINOR.PATCH` (below 1.0 for now, starting at `v0.0.1`). `.github/workflows/release.yml` runs `mage check`, builds both programs for linux amd64 and arm64 with `CGO_ENABLED=0`, and publishes the release with `checksums.txt`, `requirements.json` and a GitHub attestation for each `avis` file and for `requirements.json`.
+
+## Data
+
+avis keeps its state in one SQLite file, `avis.db`, in the data directory (`data_dir`, `AVIS_DATA_DIR`, else `$STATE_DIRECTORY`, else `./data`). The driver is pure Go, the database runs in WAL mode and is migrated with the numbered files in `internal/store/migrations`. It holds the IDs of what avis manages, who may hold a protected role, per-server settings and the change log. Commands that change something are written to the change log with who ran them; entries older than `log_retention_days` (default 90, 0 keeps everything) are removed after each backup.
+
+- A backup is made once a day with SQLite's own `VACUUM INTO`, into `backup.dir` (default `<data_dir>/backups`); the newest `backup.keep` (default 7) files are kept. `avis backup` makes one now.
+- `avis export` prints the database as JSON.
+- A new or empty database is not approved: avis then changes nothing on the server, and commands answer that the owner has to approve first. The owner runs `avis approve` on the host to allow it.
+
+Not built yet: reading the server in after a fresh start, copies of the server, the Git file, and the Discord audit log feed (`GUILD_MODERATION`, needs View Audit Log).
 
 ## Commands and permissions
 
