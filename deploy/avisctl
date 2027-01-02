@@ -1,0 +1,32 @@
+#!/bin/sh
+# Run an avis operator command (approve, backup, export) on the service host,
+# as the same dynamic user and with the same state directory as the service.
+#
+#   sudo deploy/avisctl approve
+#   sudo deploy/avisctl export > avis-export.json
+#
+# Running `avis approve` straight from a shell would look in the wrong place
+# ($STATE_DIRECTORY is only set inside the unit) or, as root, leave WAL/SHM
+# files that the service's user cannot open. systemd gives a transient unit
+# with DynamicUser=yes and StateDirectory=avis the same uid as the service.
+# The commands never create a database: if the service has not started yet,
+# they fail with the directory they looked in.
+set -eu
+
+case "${1:-}" in
+approve | backup | export) ;;
+*)
+	echo "usage: avisctl approve|backup|export" >&2
+	exit 2
+	;;
+esac
+[ "$(id -u)" -eq 0 ] || { echo "avisctl: run as root (sudo)" >&2; exit 1; }
+
+# The approver is logged; pass the invoking user, not root.
+who="${SUDO_USER:-root}"
+
+exec systemd-run --quiet --pipe --wait --collect \
+	-p DynamicUser=yes -p StateDirectory=avis -p UMask=0077 \
+	-p ProtectSystem=strict -p ProtectHome=yes -p PrivateTmp=yes -p NoNewPrivileges=yes \
+	-E AVIS_CONFIG="${AVIS_CONFIG:-/etc/avis/config.yaml}" -E USER="$who" \
+	/opt/avis/current/avis "$@"

@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -34,6 +36,13 @@ type Config struct {
 	Token  Secret
 	Guilds []uint64
 	Log    Log
+	// DataDir holds the SQLite database.
+	DataDir string
+	// BackupDir is where daily backups go; BackupKeep is how many are kept.
+	BackupDir  string
+	BackupKeep int
+	// LogRetention is how long change log entries are kept; 0 keeps them all.
+	LogRetention time.Duration
 }
 
 // Log configures logging.
@@ -46,6 +55,13 @@ type file struct {
 	// Guilds are the IDs of the servers avis may act in.
 	Guilds []string `yaml:"guilds"`
 	Log    Log      `yaml:"log"`
+	// DataDir is the directory for the database (default: $STATE_DIRECTORY, else "data").
+	DataDir string `yaml:"data_dir"`
+	Backup  struct {
+		Dir  string `yaml:"dir"`
+		Keep int    `yaml:"keep"`
+	} `yaml:"backup"`
+	LogRetentionDays *int `yaml:"log_retention_days"`
 }
 
 // Load reads the YAML file at path (it may be missing when AVIS_GUILDS is
@@ -73,7 +89,34 @@ func Load(path string, getenv func(string) string) (*Config, error) {
 		f.Log.Format = v
 	}
 
-	cfg := &Config{Log: f.Log}
+	if v := getenv("AVIS_DATA_DIR"); v != "" {
+		f.DataDir = v
+	}
+	cfg := &Config{Log: f.Log, DataDir: f.DataDir, BackupDir: f.Backup.Dir, BackupKeep: f.Backup.Keep}
+	if cfg.DataDir == "" {
+		// systemd sets STATE_DIRECTORY for units with StateDirectory=.
+		cfg.DataDir = strings.Split(getenv("STATE_DIRECTORY"), ":")[0]
+	}
+	if cfg.DataDir == "" {
+		cfg.DataDir = "data"
+	}
+	if cfg.BackupDir == "" {
+		cfg.BackupDir = filepath.Join(cfg.DataDir, "backups")
+	}
+	if cfg.BackupKeep == 0 {
+		cfg.BackupKeep = 7
+	}
+	if cfg.BackupKeep < 0 {
+		return nil, errors.New("backup.keep must be at least 1")
+	}
+	days := 90
+	if f.LogRetentionDays != nil {
+		days = *f.LogRetentionDays
+	}
+	if days < 0 {
+		return nil, errors.New("log_retention_days must be 0 (keep everything) or more")
+	}
+	cfg.LogRetention = time.Duration(days) * 24 * time.Hour
 	if cfg.Log.Level == "" {
 		cfg.Log.Level = "info"
 	}

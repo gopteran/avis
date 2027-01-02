@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func env(m map[string]string) func(string) string {
@@ -80,5 +81,47 @@ func TestSecretIsNeverPrinted(t *testing.T) {
 	out := fmt.Sprintf("%v %+v %s %#v", s, s, s, s) + buf.String()
 	if strings.Contains(out, "super-secret") {
 		t.Fatalf("secret leaked: %s", out)
+	}
+}
+
+func TestDataDirAndBackupDefaults(t *testing.T) {
+	base := map[string]string{"AVIS_BOT_TOKEN": "t", "AVIS_GUILDS": "1"}
+	missing := filepath.Join(t.TempDir(), "none.yaml")
+
+	c, err := Load(missing, env(base))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.DataDir != "data" || c.BackupDir != filepath.Join("data", "backups") || c.BackupKeep != 7 {
+		t.Fatalf("defaults = %+v", c)
+	}
+	if c.LogRetention != 90*24*time.Hour {
+		t.Fatalf("retention = %v", c.LogRetention)
+	}
+
+	base["STATE_DIRECTORY"] = "/var/lib/avis"
+	c, _ = Load(missing, env(base))
+	if c.DataDir != "/var/lib/avis" {
+		t.Fatalf("STATE_DIRECTORY ignored: %q", c.DataDir)
+	}
+	base["AVIS_DATA_DIR"] = "/srv/x"
+	c, _ = Load(missing, env(base))
+	if c.DataDir != "/srv/x" {
+		t.Fatalf("AVIS_DATA_DIR must win: %q", c.DataDir)
+	}
+}
+
+func TestRetentionZeroKeepsEverythingAndNegativeFails(t *testing.T) {
+	base := env(map[string]string{"AVIS_BOT_TOKEN": "t", "AVIS_GUILDS": "1"})
+	dir := t.TempDir()
+	c, err := Load(write(t, dir, "a.yaml", "log_retention_days: 0\n"), base)
+	if err != nil || c.LogRetention != 0 {
+		t.Fatalf("zero: %v %v", c, err)
+	}
+	if _, err := Load(write(t, dir, "b.yaml", "log_retention_days: -1\n"), base); err == nil {
+		t.Fatal("negative retention accepted")
+	}
+	if _, err := Load(write(t, dir, "c.yaml", "backup:\n  keep: -2\n"), base); err == nil {
+		t.Fatal("negative keep accepted")
 	}
 }

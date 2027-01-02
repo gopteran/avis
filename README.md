@@ -133,7 +133,31 @@ Run one instance only; two would both answer every command.
 
 ### Releasing
 
-Tag a commit on `main` with `vMAJOR.MINOR.PATCH` (below 1.0 for now, starting at `v0.1.0`). `.github/workflows/release.yml` runs `mage check`, builds both programs for linux amd64 and arm64 with `CGO_ENABLED=0`, and publishes the release with `checksums.txt`, `requirements.json` and a GitHub attestation for each `avis` file and for `requirements.json`.
+Tag a commit on `main` with `vMAJOR.MINOR.PATCH` (below 1.0 for now, starting at `v0.0.1`). `.github/workflows/release.yml` runs `mage check`, builds both programs for linux amd64 and arm64 with `CGO_ENABLED=0`, and publishes the release with `checksums.txt`, `requirements.json` and a GitHub attestation for each `avis` file and for `requirements.json`.
+
+## Data
+
+avis keeps its state in one SQLite file, `avis.db`, in the data directory (`data_dir`, `AVIS_DATA_DIR`, else `$STATE_DIRECTORY`, else `./data`). The driver is pure Go, the database runs in WAL mode and is migrated with the numbered files in `internal/store/migrations`. It holds the IDs of what avis manages, who may hold a protected role, per-server settings and the change log. Commands that change something are written to the change log with who ran them; entries older than `log_retention_days` (default 90, 0 keeps everything) are removed after each backup.
+
+- A backup is made once a day with SQLite's own `VACUUM INTO`, into `backup.dir` (default `<data_dir>/backups`); the newest `backup.keep` (default 7) files are kept. `avis backup` makes one now.
+- `avis export` prints the database as JSON.
+- A new or empty database is not approved: avis then changes nothing on the server, and commands answer that the owner has to approve first. The owner runs `avis approve` on the host to allow it.
+- `approve`, `backup` and `export` never create a database. If `avis.db` is not in the chosen data directory they fail and name that directory; only the service creates the file.
+
+### Operator commands on the service host
+
+The service runs as a dynamic user with `StateDirectory=avis`, so the database is `/var/lib/private/avis/avis.db` (`/var/lib/avis` is a symlink to it), and `$STATE_DIRECTORY` is only set inside the unit. Do not run `avis approve` from a plain shell, and not as root against that directory: root-owned WAL/SHM files would stop the service from opening the database. Use `deploy/avisctl`, which starts the command with `systemd-run` as the same dynamic user and state directory:
+
+```sh
+sudo install -m 0755 deploy/avisctl /usr/local/sbin/avisctl
+sudo avisctl approve
+sudo avisctl backup
+sudo avisctl export > avis-export.json
+```
+
+The service must have been started once, so that `avis.db` exists. `avisctl` reads `/etc/avis/config.yaml` (override with `AVIS_CONFIG`); leave `data_dir` out of it, the state directory is picked up by itself. The `systemd-run` call has not been tried on a real host yet; what is tested is that the commands fail without creating a file.
+
+Not built yet: reading the server in after a fresh start, copies of the server, the Git file, and the Discord audit log feed (`GUILD_MODERATION`, needs View Audit Log).
 
 ## Commands and permissions
 
