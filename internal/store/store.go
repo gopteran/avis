@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -43,10 +44,28 @@ type Store struct {
 // migrations that have not run yet. A database that is newer than this binary
 // is refused.
 func Open(ctx context.Context, dir string) (*Store, error) {
-	if err := ensureDir(dir); err != nil {
-		return nil, err
-	}
+	return openDB(ctx, dir, true)
+}
+
+// OpenExisting opens the database in dir like Open, but never creates the
+// directory or the file: only the service may do that. The operator commands
+// (approve, backup, export) use it, so that running them in the wrong
+// directory or as the wrong user fails instead of silently making a second
+// database the service never sees.
+func OpenExisting(ctx context.Context, dir string) (*Store, error) {
+	return openDB(ctx, dir, false)
+}
+
+func openDB(ctx context.Context, dir string, create bool) (*Store, error) {
 	path := filepath.Join(dir, FileName)
+	if create {
+		if err := ensureDir(dir); err != nil {
+			return nil, err
+		}
+	} else if fi, err := os.Stat(path); err != nil || !fi.Mode().IsRegular() {
+		return nil, fmt.Errorf("no database %s in data directory %q: avis does not create it here (only the service does). "+
+			"Point data_dir or AVIS_DATA_DIR at the service's data directory; see the README", FileName, dir)
+	}
 	// Pragmas in the DSN apply to every connection of the pool.
 	dsn := "file:" + path + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)" +
 		"&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_txlock=immediate"

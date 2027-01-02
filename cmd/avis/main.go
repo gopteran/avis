@@ -210,7 +210,7 @@ func runAdmin(cmd string) error {
 		return err
 	}
 	ctx := context.Background()
-	db, err := store.Open(ctx, cfg.DataDir)
+	db, err := store.OpenExisting(ctx, cfg.DataDir)
 	if err != nil {
 		return err
 	}

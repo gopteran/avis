@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -223,4 +224,36 @@ func TestExport(t *testing.T) {
 	if len(out["guild_settings"]) != 1 || len(out["audit_log"]) != 1 || out["meta"] == nil {
 		t.Fatalf("export = %s", buf.String())
 	}
+}
+
+func TestOpenExistingNeverCreates(t *testing.T) {
+	ctx := context.Background()
+	dir := filepath.Join(t.TempDir(), "empty")
+	if _, err := OpenExisting(ctx, dir); err == nil || !strings.Contains(err.Error(), dir) {
+		t.Fatalf("want error naming %s, got %v", dir, err)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatalf("directory was created: %v", err)
+	}
+	// An existing but empty directory: still no file.
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenExisting(ctx, dir); err == nil {
+		t.Fatal("want error")
+	}
+	if ents, _ := os.ReadDir(dir); len(ents) != 0 {
+		t.Fatalf("files created: %v", ents)
+	}
+	// Once the service has created it, it opens.
+	s, err := Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = s.Close()
+	s, err = OpenExisting(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = s.Close()
 }
